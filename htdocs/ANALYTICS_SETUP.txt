@@ -1,0 +1,19 @@
+PJMC STUDENT - GUEST MODE + ANALYTICS
+
+1. Guest Mode
+   - Login screen now has Continue as Guest.
+   - Guest opens the same Student Dashboard shell.
+   - Personal student details are hidden.
+   - Existing protected pages still require a real student login.
+   - Existing student login session/heartbeat logic remains in place.
+
+2. Analytics
+   - app_analytics table is created automatically by app_tracking.php.
+   - A first-party visitor cookie (PJMC_VISITOR_ID) estimates unique visitors.
+   - Events are recorded for guest start, dashboard view and successful login.
+   - No IP address is stored by this analytics layer.
+
+3. Admin reporting
+   - The data is stored in MySQL in app_analytics.
+   - Existing admin panel can later show total unique visitors, today, guest users,
+     logged-in users, popular features and guest-to-login conversion.

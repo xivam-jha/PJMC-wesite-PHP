@@ -1,0 +1,53 @@
+/* PJMC shared Web palette. Only active for the selected dark theme.
+   Intentionally low selector specificity: page-specific dark styles can override it.
+   Never invert photos, SVGs, videos, iframes or canvas content. */
+html[data-pjmc-theme="dark"] {
+  color-scheme: dark;
+  --pjmc-bg:#172237; --pjmc-surface:#24334c; --pjmc-raised:#30425e;
+  --pjmc-text:#edf2fc; --pjmc-muted:#bdc9df; --pjmc-line:#50617d;
+  --pjmc-accent:#b4c6ff; --pjmc-shadow:0 6px 18px #0b142755;
+  --neo:var(--pjmc-surface); --dark:var(--pjmc-text); --title:var(--pjmc-text);
+  --muted:var(--pjmc-muted); --blue:var(--pjmc-accent); --red:#ff9a9a;
+  --shadow-dark:#101a2b; --glass:#24334cf5; --border:var(--pjmc-line);
+  --bs-body-bg:var(--pjmc-bg); --bs-body-color:var(--pjmc-text);
+  --bs-secondary-bg:var(--pjmc-surface); --bs-tertiary-bg:var(--pjmc-raised);
+  --bs-secondary-color:var(--pjmc-muted); --bs-emphasis-color:var(--pjmc-text);
+  --bs-border-color:var(--pjmc-line); --bs-link-color:var(--pjmc-accent);
+  --bs-link-hover-color:#d9e3ff; --bs-light-rgb:36,51,76;
+  --bs-white-rgb:36,51,76; --bs-dark-rgb:237,242,252;
+  background-color:var(--pjmc-bg); color:var(--pjmc-text);
+}
+html[data-pjmc-theme="dark"] :where(body) {
+  background:var(--pjmc-bg)!important; color:var(--pjmc-text)!important;
+}
+html[data-pjmc-theme="dark"] :where(.card,.card-box,.glass,.glass-card,.glass-panel,.panel,.box,.neo-card,.neumorphic-card,.section-card,.content-card,.study-card,.subject-card,.chapter-card,.lesson-card,.homework-card,.fee-card,.profile-card,.gallery-card,.game-card,.stat-card,.summary-card,.dashboard-card,.notification-card,.info-card,.list-card,.form-card,.page-header,.header,.top-bar,.topbar,.navbar,.modal-content,.offcanvas,.dropdown-menu,.list-group-item,.accordion-item,.accordion-button,.table-responsive,.bg-white,.bg-light) {
+  background:var(--pjmc-surface)!important; color:var(--pjmc-text)!important;
+  border-color:var(--pjmc-line)!important; box-shadow:var(--pjmc-shadow)!important;
+}
+html[data-pjmc-theme="dark"] :where(.card-header,.card-footer,.modal-header,.modal-footer,.accordion-body,.list-group-item-action:hover,.dropdown-item:hover,.dropdown-item:focus,.nav-tabs,.table-light,.table-secondary) {
+  background:var(--pjmc-raised)!important; color:var(--pjmc-text)!important; border-color:var(--pjmc-line)!important;
+}
+html[data-pjmc-theme="dark"] :where(h1,h2,h3,h4,h5,h6,.card-title,.section-title,.page-title,.form-label,.dropdown-item,.text-dark,.text-body,.text-black) {color:var(--pjmc-text)!important;}
+html[data-pjmc-theme="dark"] :where(.text-muted,.text-secondary,.text-body-secondary,.card-subtitle,.form-text,.small.text-muted) {color:var(--pjmc-muted)!important;}
+html[data-pjmc-theme="dark"] :where(a:not(.btn):not(.badge):not(.bottom-nav a):not([class*="text-"])) {color:var(--pjmc-accent);}
+html[data-pjmc-theme="dark"] :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="submit"]):not([type="button"]):not([type="color"]):not([type="image"]),select,textarea,.form-control,.form-select,.input-group-text) {
+  background:var(--pjmc-raised)!important; color:var(--pjmc-text)!important; border-color:var(--pjmc-line)!important;
+}
+html[data-pjmc-theme="dark"] :where(input,textarea)::placeholder {color:var(--pjmc-muted)!important; opacity:1;}
+html[data-pjmc-theme="dark"] :where(.table,table) {
+  --bs-table-color:var(--pjmc-text); --bs-table-bg:var(--pjmc-surface);
+  --bs-table-border-color:var(--pjmc-line); --bs-table-striped-color:var(--pjmc-text);
+  --bs-table-striped-bg:#2a3a55; --bs-table-hover-color:var(--pjmc-text); --bs-table-hover-bg:#344966;
+  color:var(--pjmc-text)!important; border-color:var(--pjmc-line)!important;
+}
+html[data-pjmc-theme="dark"] :where(thead,th) {background:var(--pjmc-raised);color:var(--pjmc-text);}
+html[data-pjmc-theme="dark"] :where(td,th,hr,.border,.border-top,.border-bottom) {border-color:var(--pjmc-line)!important;}
+html[data-pjmc-theme="dark"] :where(.btn-light,.btn-outline-light,.btn-outline-dark,.btn-secondary) {background:var(--pjmc-raised)!important;color:var(--pjmc-text)!important;border-color:var(--pjmc-line)!important;}
+html[data-pjmc-theme="dark"] :where(.text-success) {color:#8ce0b1!important;}
+html[data-pjmc-theme="dark"] :where(.text-danger) {color:#ffaaaa!important;}
+html[data-pjmc-theme="dark"] :where(.text-warning) {color:#ffd39a!important;}
+html[data-pjmc-theme="dark"] :where(.text-info,.text-primary) {color:var(--pjmc-accent)!important;}
+html[data-pjmc-theme="dark"] :where(.alert-success) {background:#21483c!important;color:#b0eccb!important;border-color:#467c67!important;}
+html[data-pjmc-theme="dark"] :where(.alert-danger) {background:#542f3d!important;color:#ffd4d4!important;border-color:#965c6e!important;}
+html[data-pjmc-theme="dark"] :where(.alert-warning) {background:#4c3d2a!important;color:#ffe3af!important;border-color:#8a704e!important;}
+html[data-pjmc-theme="dark"] :where(.alert-info) {background:#2a4162!important;color:#d0e1ff!important;border-color:#52749d!important;}
