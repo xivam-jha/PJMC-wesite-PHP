@@ -2995,151 +2995,6 @@ body {
     }
 }
 
-/* PJMC — shared language selection */
-.pjmc-lang-overlay[hidden]{display:none!important}
-.pjmc-lang-overlay{
-    position:fixed;inset:0;z-index:100001;display:flex;align-items:center;
-    justify-content:center;padding:20px;overflow:auto;overscroll-behavior:contain;
-    background:rgba(222,230,241,.48);backdrop-filter:blur(12px) saturate(.86);
-    -webkit-backdrop-filter:blur(12px) saturate(.86);
-}
-.pjmc-lang-card{
-    width:100%;max-width:365px;max-height:100%;overflow:auto;
-    padding:24px 22px 22px;border-radius:28px;
-    background:linear-gradient(145deg,#f0f4fa,#e1e7ef);
-    border:1px solid rgba(255,255,255,.86);color:#263b58;
-    box-shadow:14px 18px 42px rgba(94,115,145,.26),inset 1px 1px 0 #fff;
-    font-family:Inter,system-ui,sans-serif;
-    animation:pjmcLangIn .22s ease-out;
-}
-@keyframes pjmcLangIn{from{opacity:0;transform:translateY(9px) scale(.98)}to{opacity:1;transform:none}}
-.pjmc-lang-icon{width:54px;height:54px;display:grid;place-items:center;margin:0 auto 14px;
-    color:#2366c6;border-radius:18px;background:#e8eef6;
-    box-shadow:5px 5px 12px #c8d2df,-5px -5px 12px #fff}
-.pjmc-lang-title{text-align:center;font:700 21px/1.4 Inter,system-ui,sans-serif;margin:0 0 20px}
-.pjmc-lang-options{display:grid;gap:12px}
-.pjmc-lang-option{appearance:none;width:100%;min-height:57px;display:flex;align-items:center;gap:12px;
-    padding:10px 15px;border:1px solid transparent;border-radius:16px;background:#e8edf4;
-    color:#334761;font:600 16px/1.35 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;
-    box-shadow:5px 5px 10px #cbd4e0,-5px -5px 10px #faffff}
-.pjmc-lang-option[aria-checked="true"]{border-color:#3479e5;color:#185dc5;background:#eaf2ff;
-    box-shadow:inset 2px 2px 5px #d8e3f4,inset -2px -2px 5px #fff}
-.pjmc-lang-letter{font-size:20px;width:24px;text-align:center}
-.pjmc-lang-check{margin-left:auto;flex:none;width:20px;height:20px;border:1.6px solid #9caabe;border-radius:50%;display:grid;place-items:center}
-.pjmc-lang-option[aria-checked="true"] .pjmc-lang-check{background:#3479e5;border-color:#3479e5}
-.pjmc-lang-option[aria-checked="true"] .pjmc-lang-check::after{content:"";width:8px;height:4px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:translateY(-1px) rotate(-45deg)}
-.pjmc-lang-remember{display:flex;align-items:center;gap:10px;margin:21px 0;font-size:13px;line-height:1.4;cursor:pointer}
-.pjmc-lang-remember input{width:19px;height:19px;flex:none;accent-color:#3479e5;cursor:pointer}
-.pjmc-lang-continue{appearance:none;width:100%;min-height:48px;border:0;border-radius:15px;
-    background:linear-gradient(145deg,#438bf0,#2566ce);color:#fff;font:600 15px/1.4 Inter,system-ui,sans-serif;
-    box-shadow:5px 6px 13px rgba(41,95,175,.24);cursor:pointer}
-.pjmc-lang-option:focus-visible,.pjmc-lang-continue:focus-visible,.pjmc-lang-remember input:focus-visible{outline:2px solid #1e65d5;outline-offset:3px}
-body.pjmc-lang-open{overflow:hidden}
-@media(max-height:440px){.pjmc-lang-overlay{padding:10px}.pjmc-lang-card{padding:14px}.pjmc-lang-icon{display:none}.pjmc-lang-title{margin-bottom:10px}.pjmc-lang-options{gap:7px}.pjmc-lang-option{min-height:42px}.pjmc-lang-remember{margin:12px 0}}
-/* Smooth glass entrance — only the language popup is animated. */
-.pjmc-lang-overlay:not([hidden]){
-    animation:pjmcLangBackdropIn .30s ease-out both;
-}
-.pjmc-lang-overlay:not([hidden]) .pjmc-lang-card{
-    transform-origin:50% 55%;
-    animation:pjmcLangGlassIn .46s cubic-bezier(.18,.85,.26,1) both;
-}
-.pjmc-lang-overlay:not([hidden]) .pjmc-lang-icon{
-    animation:pjmcLangIconIn .44s cubic-bezier(.2,.8,.25,1) .06s backwards;
-}
-.pjmc-lang-overlay:not([hidden]) .pjmc-lang-title{
-    animation:pjmcLangItemIn .30s ease-out .08s backwards;
-}
-.pjmc-lang-overlay:not([hidden]) .pjmc-lang-option{
-    animation:pjmcLangItemIn .32s cubic-bezier(.2,.8,.25,1) backwards;
-    transition:background .18s ease,color .18s ease,border-color .18s ease,
-        box-shadow .18s ease,transform .14s ease;
-}
-.pjmc-lang-overlay:not([hidden]) .pjmc-lang-option:nth-child(1){animation-delay:.10s}
-.pjmc-lang-overlay:not([hidden]) .pjmc-lang-option:nth-child(2){animation-delay:.15s}
-.pjmc-lang-overlay:not([hidden]) .pjmc-lang-option:nth-child(3){animation-delay:.20s}
-.pjmc-lang-overlay:not([hidden]) .pjmc-lang-remember{
-    animation:pjmcLangItemIn .28s ease-out .24s backwards;
-}
-.pjmc-lang-overlay:not([hidden]) .pjmc-lang-continue{
-    animation:pjmcLangItemIn .30s ease-out .27s backwards;
-    transition:transform .14s ease,box-shadow .18s ease;
-}
-.pjmc-lang-option:active,.pjmc-lang-continue:active{
-    transform:scale(.975);
-}
-.pjmc-lang-check{transition:background .18s ease,border-color .18s ease}
-@keyframes pjmcLangBackdropIn{
-    from{opacity:0}
-    to{opacity:1}
-}
-@keyframes pjmcLangGlassIn{
-    0%{opacity:0;transform:translateY(20px) scale(.92)}
-    72%{opacity:1;transform:translateY(-2px) scale(1.012)}
-    100%{opacity:1;transform:translateY(0) scale(1)}
-}
-@keyframes pjmcLangIconIn{
-    from{opacity:0;transform:translateY(5px) scale(.80)}
-    to{opacity:1;transform:translateY(0) scale(1)}
-}
-@keyframes pjmcLangItemIn{
-    from{opacity:0;transform:translateY(9px)}
-    to{opacity:1;transform:translateY(0)}
-}
-/* Smooth reverse animation — keep the dialog mounted until it finishes. */
-.pjmc-lang-overlay.pjmc-lang-closing:not([hidden]){
-    animation:pjmcLangBackdropOut .36s ease-in-out both;
-}
-.pjmc-lang-overlay.pjmc-lang-closing:not([hidden]) .pjmc-lang-card{
-    animation:pjmcLangGlassOut .30s cubic-bezier(.4,0,.65,1) both;
-    pointer-events:none;
-}
-@keyframes pjmcLangBackdropOut{
-    from{opacity:1}
-    to{opacity:0}
-}
-@keyframes pjmcLangGlassOut{
-    from{opacity:1;transform:translateY(0) scale(1)}
-    to{opacity:0;transform:translateY(12px) scale(.94)}
-}
-@media(prefers-reduced-motion:reduce){
-    .pjmc-lang-overlay,.pjmc-lang-overlay *{
-        animation:none!important;
-        transition:none!important;
-    }
-    .pjmc-lang-option:active,.pjmc-lang-continue:active{transform:none}
-}
-
-/* About PJMC — matches the language selector's glass surface and motion. */
-.pjmc-about-trigger{appearance:none;width:100%;font-family:inherit;cursor:pointer}
-.pjmc-about-card{padding:16px 20px 20px;text-align:center}
-.pjmc-about-top{display:flex;justify-content:flex-end}
-.pjmc-about-x{appearance:none;border:0;width:36px;height:36px;border-radius:50%;
-    background:#e8edf4;color:#526780;font:500 24px/1 system-ui;cursor:pointer;
-    box-shadow:3px 3px 8px #cbd4e0,-3px -3px 8px #fff}
-.pjmc-about-mark{width:78px;height:78px;margin:0 auto 12px;display:flex;
-    flex-direction:column;align-items:center;justify-content:center;gap:2px;
-    border-radius:50%;background:#f0f4fa;color:#235aa6;
-    border:1px solid rgba(255,255,255,.9);box-shadow:6px 6px 15px #cbd4e0,-6px -6px 15px #fff}
-.pjmc-about-mark span{font-size:30px;line-height:1.1}
-.pjmc-about-mark strong{font-size:13px;letter-spacing:.09em}
-.pjmc-about-heading{margin:0;font-size:19px;line-height:1.35;color:#223b60}
-.pjmc-about-motto{margin:5px 0 0;font-size:12px;color:#526780}
-.pjmc-about-intro{margin:15px 0;padding-top:14px;border-top:1px solid #ced7e3;
-    font-size:13px;line-height:1.55;color:#42536b}
-.pjmc-about-details{border-radius:18px;padding:3px 12px;background:#e8edf4;
-    box-shadow:inset 3px 3px 8px #d0d9e5,inset -3px -3px 8px #f7faff;text-align:left}
-.pjmc-about-row{display:flex;gap:12px;align-items:center;padding:12px 2px}
-.pjmc-about-row+.pjmc-about-row{border-top:1px solid #d3dce7}
-.pjmc-about-row-icon{flex:none;width:30px;text-align:center;font-size:22px}
-.pjmc-about-row strong{display:block;font-size:14px;color:#263b58;line-height:1.4}
-.pjmc-about-row small{display:block;margin-top:2px;font-size:12px;color:#526780;line-height:1.4}
-.pjmc-about-copyright{font-size:10px;color:#526780;margin:16px 0 13px;line-height:1.4}
-.pjmc-about-x:focus-visible,.pjmc-about-trigger:focus-visible{outline:2px solid #2566ce;outline-offset:3px}
-.pjmc-about-overlay:not([hidden]):not(.pjmc-lang-closing) .pjmc-about-mark{animation:pjmcLangIconIn .44s cubic-bezier(.2,.8,.25,1) .06s backwards}
-.pjmc-about-overlay:not([hidden]):not(.pjmc-lang-closing) .pjmc-about-details{animation:pjmcLangItemIn .32s ease-out .14s backwards}
-@media(max-height:540px){.pjmc-about-card{padding:12px 16px 16px}.pjmc-about-mark{width:62px;height:62px}.pjmc-about-row{padding:8px 2px}.pjmc-about-intro{margin:10px 0;padding-top:10px}}
-
 </style>
 
 </head>
@@ -3224,12 +3079,69 @@ body.pjmc-lang-open{overflow:hidden}
 
 
         <!-- LANGUAGE -->
-        <div class="language-select-wrap" id="languagePicker">
-            <button type="button" class="language-select" id="languageButton"
-                aria-haspopup="dialog" aria-controls="pjmcLanguageOverlay" aria-expanded="false">
-                <span id="languageCurrent">हिन्दी</span>
-                <span class="language-arrow" aria-hidden="true">⌄</span>
+
+        <div
+            class="language-select-wrap"
+            id="languagePicker">
+
+
+            <button
+                type="button"
+                class="language-select"
+                id="languageButton"
+                aria-expanded="false">
+
+
+                <span id="languageCurrent">
+                    हिन्दी
+                </span>
+
+
+                <span class="language-arrow">
+                    ⌄
+                </span>
+
+
             </button>
+
+
+            <div
+                class="language-menu"
+                id="languageMenu">
+
+
+                <button
+                    type="button"
+                    class="language-option"
+                    data-lang="mai">
+
+                    मैथिली
+
+                </button>
+
+
+                <button
+                    type="button"
+                    class="language-option active"
+                    data-lang="hi">
+
+                    हिन्दी
+
+                </button>
+
+
+                <button
+                    type="button"
+                    class="language-option"
+                    data-lang="en">
+
+                    English
+
+                </button>
+
+
+            </div>
+
         </div>
 
 
@@ -3521,17 +3433,20 @@ body.pjmc-lang-open{overflow:hidden}
 
 
         <!-- =================================================
-             ABOUT PJMC / POLICY LINKS
+             VISIT WEBSITE
              ================================================= -->
 
         <div class="policy-links">
 
-            <button type="button" class="policy-link pjmc-about-trigger"
-                id="pjmcAboutButton" aria-haspopup="dialog"
-                aria-controls="pjmcAboutOverlay" aria-expanded="false">
-                <span aria-hidden="true">ℹ️</span>
-                <span data-i18n="about_pjmc">PJMC के बारे में</span>
-            </button>
+            <a
+                href="https://shivamonline.gt.tc"
+                class="policy-link"
+                target="_blank"
+                rel="noopener noreferrer"
+            >
+                <span>🌐</span>
+                <span>Visit Website</span>
+            </a>
 
             <a
                 href="privacy-policy.php"
@@ -3627,52 +3542,6 @@ body.pjmc-lang-open{overflow:hidden}
 
 
 
-<div id="pjmcLanguageOverlay" class="pjmc-lang-overlay" hidden>
-    <section class="pjmc-lang-card" role="dialog" aria-modal="true" aria-labelledby="pjmcLangTitle">
-        <div class="pjmc-lang-icon" aria-hidden="true">
-            <svg width="29" height="29" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a16 16 0 0 1 0 20M12 2a16 16 0 0 0 0 20"/>
-            </svg>
-        </div>
-        <h2 id="pjmcLangTitle" class="pjmc-lang-title">भाषा चुनें</h2>
-        <div class="pjmc-lang-options" role="radiogroup" aria-labelledby="pjmcLangTitle">
-            <button type="button" class="pjmc-lang-option" role="radio" aria-checked="true" data-lang="hi" lang="hi"><span class="pjmc-lang-letter" aria-hidden="true">अ</span><span>हिन्दी</span><span class="pjmc-lang-check" aria-hidden="true"></span></button>
-            <button type="button" class="pjmc-lang-option" role="radio" aria-checked="false" data-lang="mai" lang="mai"><span class="pjmc-lang-letter" aria-hidden="true">अ</span><span>मैथिली</span><span class="pjmc-lang-check" aria-hidden="true"></span></button>
-            <button type="button" class="pjmc-lang-option" role="radio" aria-checked="false" data-lang="en" lang="en"><span class="pjmc-lang-letter" aria-hidden="true">A</span><span>English</span><span class="pjmc-lang-check" aria-hidden="true"></span></button>
-        </div>
-        <label class="pjmc-lang-remember"><input type="checkbox" id="pjmcLangRemember"><span id="pjmcLangRememberText">मेरी पसंद याद रखें</span></label>
-        <button type="button" class="pjmc-lang-continue" id="pjmcLangContinue">आगे बढ़ें</button>
-    </section>
-</div>
-
-<div id="pjmcAboutOverlay" class="pjmc-lang-overlay pjmc-about-overlay" hidden>
-    <section class="pjmc-lang-card pjmc-about-card" role="dialog" aria-modal="true" aria-labelledby="pjmcAboutTitle">
-        <div class="pjmc-about-top">
-            <button type="button" class="pjmc-about-x" id="pjmcAboutX" aria-label="बंद करें">×</button>
-        </div>
-        <div class="pjmc-about-mark" aria-hidden="true"><span>🎓</span><strong>PJMC</strong></div>
-        <h2 class="pjmc-about-heading" id="pjmcAboutTitle" data-i18n="school">पवन झा मैथमेटिक्स क्लासेज</h2>
-        <p class="pjmc-about-motto" data-i18n="about_motto">सीखें • सोचें • आगे बढ़ें</p>
-        <p class="pjmc-about-intro" data-i18n="about_intro">बेहतर शिक्षा, आधुनिक तकनीक और विद्यार्थियों के उज्ज्वल भविष्य के लिए एक प्रयास।</p>
-        <div class="pjmc-about-details">
-            <div class="pjmc-about-row">
-                <span class="pjmc-about-row-icon" aria-hidden="true">🎓</span>
-                <div><strong data-i18n="about_classes">कक्षा 6–12</strong><small data-i18n="about_subjects">गणित, विज्ञान और अंग्रेज़ी</small></div>
-            </div>
-            <div class="pjmc-about-row">
-                <span class="pjmc-about-row-icon" aria-hidden="true">👨‍💻</span>
-                <div><strong data-i18n="about_founder_name">शिवम</strong><small data-i18n="about_founder">PJMC के संस्थापक</small></div>
-            </div>
-            <div class="pjmc-about-row">
-                <span class="pjmc-about-row-icon" aria-hidden="true">📱</span>
-                <div><strong>PJMC Student App</strong><small data-i18n="about_platform">आधिकारिक शैक्षणिक मंच</small></div>
-            </div>
-        </div>
-        <p class="pjmc-about-copyright" data-i18n="about_copyright">© 2026 PJMC. सर्वाधिकार सुरक्षित।</p>
-        <button type="button" class="pjmc-lang-continue" id="pjmcAboutClose" data-i18n="about_close">बंद करें</button>
-    </section>
-</div>
-
 <script>
 
 /* =========================================================
@@ -3683,17 +3552,6 @@ const loginLanguages={
 
 
     mai:{
-
-        about_pjmc: "PJMC केर विषयमे",
-        about_motto: "सीखू • सोचू • आगाँ बढ़ू",
-        about_intro: "नीक शिक्षा, आधुनिक तकनीक आ विद्यार्थीसभक उज्ज्वल भविष्य लेल एक प्रयास।",
-        about_classes: "कक्षा 6–12",
-        about_subjects: "गणित, विज्ञान आ अंग्रेजी",
-        about_founder_name: "शिवम",
-        about_founder: "PJMC केर संस्थापक",
-        about_platform: "आधिकारिक शैक्षणिक मंच",
-        about_copyright: "© 2026 PJMC. सभ अधिकार सुरक्षित।",
-        about_close: "बंद करू",
 
         wrong_password:
         "अरे! पासवर्ड तऽ गलत पड़ि गेल 😅 एक बेर फेर सँ कोशिश करू!",
@@ -3754,17 +3612,6 @@ const loginLanguages={
 
     hi:{
 
-        about_pjmc: "PJMC के बारे में",
-        about_motto: "सीखें • सोचें • आगे बढ़ें",
-        about_intro: "बेहतर शिक्षा, आधुनिक तकनीक और विद्यार्थियों के उज्ज्वल भविष्य के लिए एक प्रयास।",
-        about_classes: "कक्षा 6–12",
-        about_subjects: "गणित, विज्ञान और अंग्रेज़ी",
-        about_founder_name: "शिवम",
-        about_founder: "PJMC के संस्थापक",
-        about_platform: "आधिकारिक शैक्षणिक मंच",
-        about_copyright: "© 2026 PJMC. सर्वाधिकार सुरक्षित।",
-        about_close: "बंद करें",
-
         wrong_password:
         "गलत पासवर्ड।",
 
@@ -3823,17 +3670,6 @@ const loginLanguages={
 
 
     en:{
-
-        about_pjmc: "About PJMC",
-        about_motto: "Learn • Think • Achieve",
-        about_intro: "An initiative for better education, modern technology and a brighter future for students.",
-        about_classes: "Classes 6–12",
-        about_subjects: "Mathematics, Science & English",
-        about_founder_name: "Shivam",
-        about_founder: "Founder of PJMC",
-        about_platform: "Official Learning Platform",
-        about_copyright: "© 2026 PJMC. All Rights Reserved.",
-        about_close: "Close",
 
         wrong_password:
         "Wrong Password.",
@@ -3985,135 +3821,270 @@ function applyLoginLanguage(lang){
     }
 
 
-    /* The dashboard uses this same key. Keep the old key compatible. */
-    currentLoginLanguage = lang;
-    document.documentElement.lang = lang;
-    writeLoginPreference('pjmc_language', lang);
-    writeLoginPreference('studentLoginLanguage', lang);
+    /* SAVE LANGUAGE */
+
+    localStorage.setItem(
+        "studentLoginLanguage",
+        lang
+    );
 
 }
 
 
 
-/* PJMC — one language preference for Login and Dashboard */
-const languageNames = {hi:'हिन्दी', mai:'मैथिली', en:'English'};
-const languagePopupWords = {
-    hi:{title:'भाषा चुनें',remember:'मेरी पसंद याद रखें',next:'आगे बढ़ें'},
-    mai:{title:'भाषा चुनू',remember:'हमर पसिन याद राखू',next:'आगाँ बढ़ू'},
-    en:{title:'Choose Language',remember:'Remember my choice',next:'Continue'}
+/* =========================================================
+   LANGUAGE NAMES
+   ========================================================= */
+
+const languageNames={
+
+    mai:"मैथिली",
+
+    hi:"हिन्दी",
+
+    en:"English"
+
 };
-function readLoginPreference(key){try{return localStorage.getItem(key);}catch(_){return null;}}
-function writeLoginPreference(key,value){try{localStorage.setItem(key,value);}catch(_){}}
-function removeLoginPreference(key){try{localStorage.removeItem(key);}catch(_){}}
-function validLoginLanguage(lang){return Object.prototype.hasOwnProperty.call(languageNames,lang);}
-const sharedLanguage=readLoginPreference('pjmc_language');
-const legacyLanguage=readLoginPreference('studentLoginLanguage');
-let currentLoginLanguage=validLoginLanguage(sharedLanguage)?sharedLanguage:(validLoginLanguage(legacyLanguage)?legacyLanguage:'hi');
-let pendingLoginLanguage=currentLoginLanguage;
-const languageButton=document.getElementById('languageButton');
-const languageCurrent=document.getElementById('languageCurrent');
-const languageOverlay=document.getElementById('pjmcLanguageOverlay');
-const languagePhone=document.querySelector('.phone');
-const rememberChoice=document.getElementById('pjmcLangRemember');
-const languageContinue=document.getElementById('pjmcLangContinue');
-const languageOptions=Array.from(languageOverlay.querySelectorAll('.pjmc-lang-option'));
-let previousLanguageFocus=null;
-let requiredLanguageChoice=false;
-let languagePickerClosing=false;
 
-function updateLanguagePicker(lang){languageCurrent.textContent=languageNames[lang];}
-function renderLanguageChoice(lang){
-    pendingLoginLanguage=lang;
-    const words=languagePopupWords[lang];
-    document.getElementById('pjmcLangTitle').textContent=words.title;
-    document.getElementById('pjmcLangRememberText').textContent=words.remember;
-    languageContinue.textContent=words.next;
-    languageOverlay.lang=lang;
-    languageOptions.forEach(option=>{
-        const selected=option.dataset.lang===lang;
-        option.setAttribute('aria-checked',String(selected));
-        option.tabIndex=selected?0:-1;
-    });
-}
-function openLanguagePicker(required){
-    if(languagePickerClosing || !languageOverlay.hidden)return;
-    requiredLanguageChoice=required;
-    previousLanguageFocus=document.activeElement;
-    rememberChoice.checked=readLoginPreference('pjmc_language_remember')==='1';
-    renderLanguageChoice(currentLoginLanguage);
-    languageOverlay.hidden=false;
-    languagePhone.inert=true;
-    document.body.classList.add('pjmc-lang-open');
-    languageButton.setAttribute('aria-expanded','true');
-    languageOptions.find(option=>option.dataset.lang===pendingLoginLanguage).focus({preventScroll:true});
-}
-function closeLanguagePicker(){
-    if(languagePickerClosing || languageOverlay.hidden)return;
-    languagePickerClosing=true;
-    let fallbackTimer;
-    function finishClose(){
-        clearTimeout(fallbackTimer);
-        languageOverlay.removeEventListener('animationend',onCloseAnimationEnd);
-        languageOverlay.hidden=true;
-        languageOverlay.classList.remove('pjmc-lang-closing');
-        languagePhone.inert=false;
-        document.body.classList.remove('pjmc-lang-open');
-        languageButton.setAttribute('aria-expanded','false');
-        languagePickerClosing=false;
-        const target=previousLanguageFocus&&previousLanguageFocus!==document.body?previousLanguageFocus:languageButton;
-        target.focus({preventScroll:true});
+
+
+/* =========================================================
+   LANGUAGE ELEMENTS
+   ========================================================= */
+
+const languagePicker =
+    document.getElementById(
+        "languagePicker"
+    );
+
+
+const languageButton =
+    document.getElementById(
+        "languageButton"
+    );
+
+
+const languageMenu =
+    document.getElementById(
+        "languageMenu"
+    );
+
+
+const languageCurrent =
+    document.getElementById(
+        "languageCurrent"
+    );
+
+
+const languageOptions =
+    document.querySelectorAll(
+        ".language-option"
+    );
+
+
+
+/* =========================================================
+   UPDATE LANGUAGE PICKER
+   ========================================================= */
+
+function updateLanguagePicker(lang){
+
+
+    const current =
+        languageNames[lang] ||
+        "हिन्दी";
+
+
+    if(languageCurrent){
+
+        languageCurrent.textContent =
+            current;
+
     }
-    function onCloseAnimationEnd(event){
-        if(event.target===languageOverlay && event.animationName==='pjmcLangBackdropOut')finishClose();
-    }
-    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
-        finishClose();
-        return;
-    }
-    languageOverlay.addEventListener('animationend',onCloseAnimationEnd);
-    languageOverlay.classList.add('pjmc-lang-closing');
-    fallbackTimer=setTimeout(finishClose,450);
+
+
+    languageOptions.forEach(
+        function(option){
+
+
+            option.classList.toggle(
+
+                "active",
+
+                option.getAttribute(
+                    "data-lang"
+                ) === lang
+
+            );
+
+        }
+    );
+
 }
-languageButton.addEventListener('click',()=>openLanguagePicker(false));
-languageOptions.forEach((option,index)=>{
-    option.addEventListener('click',()=>{
-        if(!languagePickerClosing)renderLanguageChoice(option.dataset.lang);
-    });
-    option.addEventListener('keydown',event=>{
-        const directions={ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1};
-        if(!Object.prototype.hasOwnProperty.call(directions,event.key))return;
-        event.preventDefault();
-        const next=languageOptions[(index+directions[event.key]+languageOptions.length)%languageOptions.length];
-        renderLanguageChoice(next.dataset.lang);next.focus();
-    });
-});
-languageContinue.addEventListener('click',()=>{
-    if(languagePickerClosing)return;
-    applyLoginLanguage(pendingLoginLanguage);
-    updateLanguagePicker(pendingLoginLanguage);
-    if(rememberChoice.checked){writeLoginPreference('pjmc_language_remember','1');}
-    else{removeLoginPreference('pjmc_language_remember');}
-    closeLanguagePicker();
-});
-languageOverlay.addEventListener('keydown',event=>{
-    if(languagePickerClosing){event.preventDefault();event.stopPropagation();return;}
-    if(event.key==='Escape'){
-        event.preventDefault();
-        if(!requiredLanguageChoice)closeLanguagePicker();
-    }else if(event.key==='Tab'){
-        const first=languageOptions.find(option=>option.tabIndex===0);
-        if(event.shiftKey&&document.activeElement===first){event.preventDefault();languageContinue.focus();}
-        else if(!event.shiftKey&&document.activeElement===languageContinue){event.preventDefault();first.focus();}
+
+
+
+/* =========================================================
+   CLOSE LANGUAGE MENU
+   ========================================================= */
+
+function closeLanguageMenu(){
+
+
+    if(languageMenu){
+
+        languageMenu.classList.remove(
+            "show"
+        );
+
     }
-});
-applyLoginLanguage(currentLoginLanguage);
-updateLanguagePicker(currentLoginLanguage);
-/* A submitted login must retain its selected language without interrupting the
-   existing authentication success/error animation. Ask on a new GET only. */
-const freshLoginPage=<?php echo (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') ? 'true' : 'false'; ?>;
-if(freshLoginPage && !(validLoginLanguage(sharedLanguage)&&readLoginPreference('pjmc_language_remember')==='1')){
-    openLanguagePicker(true);
+
+
+    if(languageButton){
+
+        languageButton.classList.remove(
+            "open"
+        );
+
+
+        languageButton.setAttribute(
+            "aria-expanded",
+            "false"
+        );
+
+    }
+
 }
+
+
+
+/* =========================================================
+   LANGUAGE BUTTON
+   ========================================================= */
+
+if(
+    languageButton &&
+    languageMenu
+){
+
+    languageButton.addEventListener(
+        "click",
+        function(e){
+
+
+            e.stopPropagation();
+
+
+            const open =
+                languageMenu.classList.toggle(
+                    "show"
+                );
+
+
+            languageButton.classList.toggle(
+                "open",
+                open
+            );
+
+
+            languageButton.setAttribute(
+                "aria-expanded",
+                open ? "true" : "false"
+            );
+
+        }
+    );
+
+}
+
+
+
+/* =========================================================
+   LANGUAGE OPTIONS
+   ========================================================= */
+
+languageOptions.forEach(
+    function(option){
+
+
+        option.addEventListener(
+            "click",
+            function(e){
+
+
+                e.stopPropagation();
+
+
+                const lang =
+                    this.getAttribute(
+                        "data-lang"
+                    );
+
+
+                applyLoginLanguage(
+                    lang
+                );
+
+
+                updateLanguagePicker(
+                    lang
+                );
+
+
+                closeLanguageMenu();
+
+            }
+        );
+
+    }
+);
+
+
+
+/* =========================================================
+   OUTSIDE CLICK
+   ========================================================= */
+
+document.addEventListener(
+    "click",
+    function(e){
+
+
+        if(
+            languagePicker &&
+            !languagePicker.contains(
+                e.target
+            )
+        ){
+
+            closeLanguageMenu();
+
+        }
+
+    }
+);
+
+
+
+/* =========================================================
+   DEFAULT LANGUAGE = HINDI
+   ========================================================= */
+
+const savedLanguage =
+    localStorage.getItem(
+        "studentLoginLanguage"
+    ) || "hi";
+
+
+applyLoginLanguage(
+    savedLanguage
+);
+
+
+updateLanguagePicker(
+    savedLanguage
+);
+
 
 
 function callHelpNumber(event){
@@ -4242,7 +4213,7 @@ function togglePwd(){
     };
 
     function getLanguage(){
-        return currentLoginLanguage;
+        return localStorage.getItem('studentLoginLanguage') || 'hi';
     }
 
     function dotTitle(text){
@@ -4595,64 +4566,6 @@ if(
 
 </script>
 
-
-<script>
-/* About PJMC — independent dialog, using the existing selected language. */
-(function(){
-    const overlay=document.getElementById('pjmcAboutOverlay');
-    const trigger=document.getElementById('pjmcAboutButton');
-    const closeX=document.getElementById('pjmcAboutX');
-    const closeButton=document.getElementById('pjmcAboutClose');
-    let closing=false;
-    let timer;
-    function openAbout(){
-        if(closing || !overlay.hidden || !languageOverlay.hidden ||
-            document.getElementById('loginAnimationOverlay').classList.contains('show'))return;
-        const words=loginLanguages[currentLoginLanguage] || loginLanguages.hi;
-        overlay.lang=currentLoginLanguage;
-        closeX.setAttribute('aria-label',words.about_close);
-        overlay.hidden=false;
-        languagePhone.inert=true;
-        document.body.classList.add('pjmc-lang-open');
-        trigger.setAttribute('aria-expanded','true');
-        closeButton.focus({preventScroll:true});
-    }
-    function finishClose(){
-        clearTimeout(timer);
-        overlay.removeEventListener('animationend',onEnd);
-        overlay.hidden=true;
-        overlay.classList.remove('pjmc-lang-closing');
-        languagePhone.inert=false;
-        document.body.classList.remove('pjmc-lang-open');
-        trigger.setAttribute('aria-expanded','false');
-        closing=false;
-        trigger.focus({preventScroll:true});
-    }
-    function onEnd(event){
-        if(event.target===overlay && event.animationName==='pjmcLangBackdropOut')finishClose();
-    }
-    function closeAbout(){
-        if(closing || overlay.hidden)return;
-        closing=true;
-        if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){finishClose();return;}
-        overlay.addEventListener('animationend',onEnd);
-        overlay.classList.add('pjmc-lang-closing');
-        timer=setTimeout(finishClose,450);
-    }
-    trigger.addEventListener('click',openAbout);
-    closeX.addEventListener('click',closeAbout);
-    closeButton.addEventListener('click',closeAbout);
-    overlay.addEventListener('click',event=>{if(event.target===overlay)closeAbout();});
-    overlay.addEventListener('keydown',event=>{
-        if(closing){event.preventDefault();return;}
-        if(event.key==='Escape'){event.preventDefault();closeAbout();}
-        else if(event.key==='Tab'){
-            if(event.shiftKey && document.activeElement===closeX){event.preventDefault();closeButton.focus();}
-            else if(!event.shiftKey && document.activeElement===closeButton){event.preventDefault();closeX.focus();}
-        }
-    });
-})();
-</script>
 
 <!-- Common Fixed Bottom Navigation -->
 

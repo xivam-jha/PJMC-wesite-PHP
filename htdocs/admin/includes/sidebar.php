@@ -173,7 +173,6 @@ $pjmcSidebarGroups = [
         'items' => [
             ['Create Notification', '/admin/notifications/add.php', 'fa-bell'],
             ['Notification List', '/admin/notifications/index.php', 'fa-list-ul'],
-            ['Dashboard Notices', '/admin/dashboard_notices.php', 'fa-newspaper'],
             ['Video Offer', '/admin/video_offers/index.php', 'fa-bullhorn'],
         ],
     ],

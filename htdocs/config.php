@@ -7,7 +7,7 @@
 $host = "sql303.infinityfree.com";
 $dbname = "if0_42506984_pjmc";
 $username = "if0_42506984";
-$password = "xxxxxxxxxxx";
+$password = "ShivamC123";
 
 try {
 

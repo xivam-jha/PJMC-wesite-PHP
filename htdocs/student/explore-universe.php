@@ -61,27 +61,12 @@ table{border-collapse:collapse;width:100%;table-layout:fixed}th{font-size:10px;l
 .ranking-footer{padding:17px 30px 24px}.footer-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#747d88;font-size:11px;margin-bottom:18px}#ranking-status{margin:0;color:#85968a;font-size:11px}#ranking-status.error{color:#e1a18b}.footer-actions{display:flex;gap:12px;align-items:center;justify-content:space-between}.refresh-button{display:flex;align-items:center;gap:7px;border:0;padding:10px 0;background:transparent;color:#a4abb3;font-size:12px;cursor:pointer}.refresh-button:hover{color:#eee}.return-button{background:#e2d0aa;color:#24211c;font-weight:600;font-size:12px;border:0;border-radius:7px;padding:12px 18px;cursor:pointer}.return-button:hover{background:#ecdabb}.empty-row{text-align:center!important;padding:32px!important;color:#929ba6}.pause-note{margin:13px 0 0;font-size:10px;text-align:right;color:#747c85}
 @media(max-width:520px){#ranking{padding:12px}.ranking-card{max-height:calc(100dvh - 24px);border-radius:14px}.ranking-header{padding:23px 20px 20px}.ranking-card h2{font-size:25px}.personal{margin:0 20px 22px;padding:16px}.list-heading{padding-left:20px;padding-right:20px}th:first-child,td:first-child{width:54px;padding-left:18px}th:last-child,td:last-child{width:72px;padding-right:18px}td{padding:13px 8px}.student-cell{gap:8px}.avatar{width:26px;height:26px}.student-name{font-size:12px}.you{margin-left:4px}.ranking-footer{padding:17px 20px 20px}.footer-meta{align-items:flex-start;flex-direction:column;gap:5px}.personal-rank{font-size:23px}#ranking-button{right:10px;padding:9px 12px}}
 @media(max-width:760px){#ranking-button{top:10px;right:68px;height:44px;padding:8px 10px;font-size:11px;border-radius:10px;gap:6px}#ranking-button svg{width:14px;height:14px}}
-/* Control Centre palette; the authenticated Explorer synchronises manual choices. */
-:root { color-scheme:light dark; --surface:light-dark(#e8ecf1,#172030);
- --tile:light-dark(#f2f5f9,#222f44); --ink:light-dark(#3f444e,#e8ecf1);
- --dim:light-dark(#545f70,#afbdd0); --accent:light-dark(#355aaf,#aec4ff);
- --edge:light-dark(#c9d1de,#394760); --glint:light-dark(#fff,#ffffff20); }
-:root[data-appearance="light"] {color-scheme:light}
-:root[data-appearance="dark"] {color-scheme:dark}
-#ranking-button,.ranking-card,#notice {background:var(--surface);color:var(--ink);border-color:var(--edge)}
-#ranking-button,.ranking-card,.personal,.ranking-card button {box-shadow:inset 1px 1px 2px var(--glint),2px 4px 10px #17203030}
-#ranking-button svg,.ranking-card .eyebrow,.ranking-card .personal-rank,.ranking-card .rank-number.top,#notice a {color:var(--accent)}
-#ranking {background:#10162266;backdrop-filter:blur(8px)}
-.ranking-card {border-radius:22px}
-.ranking-card :is(.subtitle,.footer-meta,.personal-label,.list-heading span,.personal-bottom,.list-heading,th,td,.rank-number,.star-count,#ranking-status) {color:var(--dim)}
-.ranking-card :is(.personal,.avatar,button,.rank-number.top) {background:var(--tile);color:var(--ink);border-color:var(--edge)}
-.ranking-card :is(.personal-name,.student-name,strong,.student-cell,.stars) {color:var(--ink)}
-.ranking-card tr.me {background:var(--tile)}
-.ranking-card .return-button {color:var(--accent);border:1px solid #5a7fe0}
-.ranking-card .progress-track i {background:var(--edge)}
-.ranking-card .progress-track i.done {background:#5a7fe0}
-@media(max-width:760px){#ranking-button{top:74px;right:12px;height:38px}}
+/* Shared glass treatment with the GitHub game. */
+#ranking-button,.ranking-card { background:linear-gradient(145deg,rgba(49,64,80,.68),rgba(10,20,34,.8));border-color:rgba(226,239,255,.2);backdrop-filter:blur(22px) saturate(125%);-webkit-backdrop-filter:blur(22px) saturate(125%);box-shadow:0 20px 60px #0005,inset 0 1px 0 #ffffff1f; }
+#ranking{background:#03091266;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.personal{background:#ffffff09;border-color:#ffffff18}.return-button{background:linear-gradient(135deg,#f3dba4e6,#c2a064db);border:1px solid #fff2ca70}.avatar{background:#ffffff0d}.icon-button{background:#ffffff08}
 #ranking-button[hidden]{display:none}
+@supports not (backdrop-filter:blur(1px)){.ranking-card{background:#142236}}
 </style>
 </head>
 <body>
@@ -90,11 +75,11 @@ table{border-collapse:collapse;width:100%;table-layout:fixed}th{font-size:10px;l
 <button id="ranking-button" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 3h8v7a4 4 0 0 1-8 0V3Z M8 5H4v3a4 4 0 0 0 4 4m8-7h4v3a4 4 0 0 1-4 4M12 14v5m-4 2h8m-6-2h4"/></svg>Leaderboard</button>
 <section id="ranking" hidden role="dialog" aria-modal="true" aria-labelledby="ranking-title">
 <div class="ranking-card">
-<header class="ranking-header"><div><div class="eyebrow">PJMC · SPACE EXPLORERS</div><h2 id="ranking-title">Leaderboard</h2><p class="subtitle">हर मिशन के साथ, एक कदम आगे।</p></div><button class="icon-button" id="ranking-dismiss" aria-label="Close leaderboard" type="button"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></header>
+<header class="ranking-header"><div><div class="eyebrow">PJMC · SPACE EXPLORERS</div><h2 id="ranking-title">Leaderboard</h2><p class="subtitle">स्टार जमा करें और प्रथम स्थान प्राप्त करें</p></div><button class="icon-button" id="ranking-dismiss" aria-label="Close leaderboard" type="button"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></header>
 <div class="personal" id="ranking-me"><div class="personal-top"><div><div class="personal-label">YOUR PROGRESS</div><div class="personal-name" id="personal-name"></div></div><div class="personal-rank"><small>RANK</small><span id="personal-rank">—</span></div></div><div class="personal-bottom"><span><strong id="personal-stars">—</strong> / <span id="personal-max-stars">30</span> stars</span><span id="personal-missions">— / 10 missions</span></div><div class="progress-track" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 <div class="list-heading"><strong>Student rankings</strong><span>TOP 50</span></div>
 <table aria-label="Student leaderboard"><thead><tr><th>Rank</th><th>Explorer</th><th>Stars</th></tr></thead><tbody id="ranking-rows"></tbody></table>
-<footer class="ranking-footer"><div class="footer-meta"><p id="ranking-status" role="status">Records लोड हो रहे हैं…</p><span>समान stars, समान rank</span></div><div class="footer-actions"><button id="ranking-refresh" class="refresh-button" type="button"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M16 8a6 6 0 1 0 0 5M16 3v5h-5"/></svg>Refresh</button><button id="ranking-close" class="return-button" type="button">गेम में वापस <span aria-hidden="true">↗</span></button></div><p class="pause-note">Ranking खुलने पर flight अपने आप pause होगी। वापस जाकर Resume दबाएँ।</p></footer>
+<footer class="ranking-footer"><div class="footer-meta"><p id="ranking-status" role="status">Records लोड हो रहे हैं…</p><span>Shivam Kashyap❤️</span></div><div class="footer-actions"><button id="ranking-refresh" class="refresh-button" type="button"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M16 8a6 6 0 1 0 0 5M16 3v5h-5"/></svg>Refresh</button><button id="ranking-close" class="return-button" type="button">गेम में वापस <span aria-hidden="true">↗</span></button></div><p class="pause-note">Powered By PJMC Student Real Data From NASA</p></footer>
 </div></section>
 <script>
 (() => {
@@ -105,15 +90,6 @@ table{border-collapse:collapse;width:100%;table-layout:fixed}th{font-size:10px;l
     const panel = document.getElementById('ranking');
     const status = document.getElementById('ranking-status');
     let lastRefresh = 0;
-    let frameNonce = null;
-    window.addEventListener('message', event => {
-        if (event.origin !== origin || event.source !== game.contentWindow || !frameNonce ||
-            event.data?.nonce !== frameNonce || event.data.type !== 'pjmc:appearance') return;
-        if (['light','dark'].includes(event.data.appearance)) document.documentElement.dataset.appearance = event.data.appearance;
-    });
-    const notifyRanking = open => {
-        if (frameNonce) game.contentWindow.postMessage({type:'pjmc:overlay-state', reason:'ranking', open, nonce:frameNonce}, origin);
-    };
     document.getElementById('personal-name').textContent = profile.name;
     function renderRecords(result) {
         const tbody = document.getElementById('ranking-rows'); tbody.replaceChildren();
@@ -163,9 +139,9 @@ table{border-collapse:collapse;width:100%;table-layout:fixed}th{font-size:10px;l
         }
     }
     const refresh = () => { if (Date.now()-lastRefresh < 1000) return; lastRefresh=Date.now(); status.textContent='Records लोड हो रहे हैं…'; records('load').catch(()=>{}); };
-    document.getElementById('ranking-button').onclick = () => { panel.hidden=false; game.inert=true; notifyRanking(true); document.getElementById('ranking-close').focus(); refresh(); };
+    document.getElementById('ranking-button').onclick = () => { panel.hidden=false; game.inert=true; document.getElementById('ranking-close').focus(); refresh(); };
     document.getElementById('ranking-refresh').onclick = refresh;
-    const close = () => { panel.hidden=true; game.inert=false; notifyRanking(false); document.getElementById('ranking-button').focus(); };
+    const close = () => { panel.hidden=true; game.inert=false; document.getElementById('ranking-button').focus(); };
     document.getElementById('ranking-close').onclick = close;
     document.getElementById('ranking-dismiss').onclick = close;
     panel.addEventListener('click', event => { if (event.target === panel) close(); });
@@ -175,80 +151,7 @@ table{border-collapse:collapse;width:100%;table-layout:fixed}th{font-size:10px;l
         if (event.shiftKey && document.activeElement === buttons[0]) { event.preventDefault(); buttons.at(-1).focus(); }
         else if (!event.shiftKey && document.activeElement === buttons.at(-1)) { event.preventDefault(); buttons[0].focus(); }
     });
-    document.addEventListener('keydown', event => { if (event.key==='Escape' && !panel.hidden) close(); });
-    // PJMC SPACE BACK BRIDGE — Android -> PHP -> authenticated iframe.
-    // No history navigation, reload or record changes are performed here.
-    let backRequest = null;
-    const validBackId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(value);
-
-    function finishBack(request, result) {
-        if (backRequest !== request || request.result !== 'pending') return;
-        clearTimeout(request.timer);
-        request.result = result;
-    }
-
-    function requestBack(id) {
-        if (!validBackId(id)) return 'unavailable';
-        if (backRequest?.id === id) return getBackStatus(id);
-        if (backRequest?.result === 'pending') return 'busy';
-
-        const request = {id, nonce: frameNonce, result: 'pending', timer: null,
-                         expiresAt: Date.now() + 800};
-        backRequest = request;
-
-        // The outer Leaderboard has priority over inner game screens.
-        if (!panel.hidden) {
-            close();
-            finishBack(request, 'handled');
-            return request.result;
-        }
-        if (!frameNonce || !game.contentWindow) {
-            finishBack(request, 'unavailable');
-            return request.result;
-        }
-        request.timer = setTimeout(() => finishBack(request, 'unavailable'), 800);
-        try {
-            game.contentWindow.postMessage({
-                type: 'pjmc:back-request', nonce: request.nonce,
-                requestId: id, expiresAt: request.expiresAt
-            }, origin);
-        } catch (_) {
-            finishBack(request, 'unavailable');
-        }
-        return request.result;
-    }
-
-    function getBackStatus(id) {
-        if (!validBackId(id) || backRequest?.id !== id) return 'unavailable';
-        if (backRequest.result === 'pending' && Date.now() >= backRequest.expiresAt) {
-            finishBack(backRequest, 'unavailable');
-        }
-        return backRequest.result;
-    }
-
-    function cancelBack(id) {
-        if (validBackId(id) && backRequest?.id === id) {
-            finishBack(backRequest, 'unavailable');
-        }
-    }
-
-    window.PJMCSpaceBack = Object.freeze({request: requestBack, status: getBackStatus, cancel: cancelBack});
-
-    window.addEventListener('message', event => {
-        const data = event.data;
-        const request = backRequest;
-        if (event.origin !== origin || event.source !== game.contentWindow ||
-            !frameNonce || !request || request.result !== 'pending' ||
-            data?.type !== 'pjmc:back-result' || data.nonce !== frameNonce ||
-            data.nonce !== request.nonce || data.requestId !== request.id ||
-            typeof data.handled !== 'boolean') return;
-        if (Date.now() >= request.expiresAt) {
-            finishBack(request, 'unavailable');
-            return;
-        }
-        finishBack(request, data.handled ? 'handled' : 'unhandled');
-    });
-
+    document.addEventListener('keydown', event => { if (event.key==='Escape') close(); });
     // A small queue preserves mission ordering and bounds concurrent requests.
     let requests = Promise.resolve(), queued = 0;
     window.addEventListener('message', event => {
@@ -273,10 +176,6 @@ table{border-collapse:collapse;width:100%;table-layout:fixed}th{font-size:10px;l
             event.data?.type !== 'pjmc:ready' || typeof event.data.nonce !== 'string' ||
             !/^[A-Za-z0-9_-]{43}$/.test(event.data.nonce)) return;
         if (Date.now() >= expires) { location.reload(); return; }
-        if (backRequest?.result === 'pending' && frameNonce !== event.data.nonce) {
-            finishBack(backRequest, 'unavailable');
-        }
-        frameNonce = event.data.nonce;
         game.contentWindow.postMessage({ type: 'pjmc:student', nonce: event.data.nonce, student: profile }, origin);
         clearTimeout(timer);
         document.getElementById('notice').hidden = true;
@@ -284,11 +183,6 @@ table{border-collapse:collapse;width:100%;table-layout:fixed}th{font-size:10px;l
     window.addEventListener('message', event => {
         if (event.origin !== origin || event.source !== game.contentWindow || event.data?.type !== 'pjmc:overlay' || typeof event.data.open !== 'boolean') return;
         document.getElementById('ranking-button').hidden = event.data.open;
-    });
-    window.addEventListener('message', event => {
-        if (event.origin !== origin || event.source !== game.contentWindow || event.data?.type !== 'pjmc:flight-ready' ||
-            !frameNonce || event.data.nonce !== frameNonce) return;
-        notifyRanking(!panel.hidden);
     });
     // Install the listener before the child starts loading to avoid a race.
     game.src = origin + '/pjmc_solar_system/#pjmc=bridge';

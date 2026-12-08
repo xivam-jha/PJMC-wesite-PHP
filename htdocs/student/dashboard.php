@@ -2818,87 +2818,6 @@ body{
     font-weight: 700;
     font-size: 12px;
 }
-/* Student Information */
-
-.pjmc-record-toggle > summary {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    min-height: 48px;
-    padding: 12px 16px;
-    border-radius: 20px;
-    cursor: pointer;
-    list-style: none;
-}
-.pjmc-record-toggle > summary::-webkit-details-marker { display: none; }
-.pjmc-record-toggle > summary:focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-}
-.pjmc-record-toggle .section-title {
-    margin: 0;
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-.pjmc-record-action {
-    flex: none;
-    padding: 5px 10px;
-    border-radius: 12px;
-    color: #38569b;
-    background: var(--neo);
-    box-shadow: 3px 3px 7px var(--shadow-dark), -3px -3px 7px #fff;
-    font-size: 13px;
-    font-weight: 600;
-}
-.pjmc-record-action i { margin-right: 4px; color: var(--blue); }
-.pjmc-record-toggle:not([open]) .when-open,
-.pjmc-record-toggle[open] .when-closed { display: none; }
-.pjmc-record-toggle .card-body { padding-top: 0; }
-.pjmc-record {
-    width: 100%;
-    table-layout: fixed;
-    border-collapse: collapse;
-    color: var(--dark);
-}
-.pjmc-record th,
-.pjmc-record td {
-    padding: 12px 0;
-    vertical-align: middle;
-    line-height: 1.45;
-    overflow-wrap: anywhere;
-}
-.pjmc-record tr + tr > * {
-    border-top: 1px solid var(--shadow-dark);
-}
-.pjmc-record th {
-    width: 52%;
-    padding-right: 12px;
-    text-align: left;
-    color: var(--title);
-    font-size: 14px;
-    font-weight: 600;
-}
-.pjmc-record td {
-    text-align: right;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-}
-.pjmc-record .field-label {
-    display: flex;
-    gap: 9px;
-    align-items: center;
-}
-.pjmc-record .field-label i {
-    width: 22px;
-    flex: none;
-    text-align: center;
-    color: var(--blue);
-}
-.pjmc-record .badge {
-    max-width: 100%;
-    white-space: normal;
-}
 </style>
 
 
@@ -3193,44 +3112,6 @@ body.pjmc-account-locked { overflow:hidden!important; }
 body.modal-open #pjmcStudentDashboardLiveClock,
 body.pjmc-account-locked #pjmcStudentDashboardLiveClock { visibility: hidden; }
 #pjmcStudentDashboardLiveClock:focus-visible { outline: 2px solid #5278ce; outline-offset: 3px; }
-</style>
-<style>
-#pj-notices [hidden]{display:none!important}
-#pj-notices button{border:0;border-radius:12px;font:inherit;font-weight:650;min-height:42px;padding:6px 12px;color:#34558f;background:#e1e8f4;cursor:pointer}
-#pj-notices button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-#pj-notices button:disabled{opacity:.45;cursor:default}
-#pj-notices .pj-bars{display:flex;gap:4px;margin-bottom:10px}
-#pj-notices .pj-bars span{border-radius:4px;flex:1;height:4px;overflow:hidden;background:#cbd3e1}
-#pj-notices .pj-bars i{display:block;height:100%;background:var(--blue);transform-origin:left;transform:scaleX(0)}
-#pj-notices .pj-meta,#pj-notices .pj-nav,#pj-notices .pj-controls,#pj-notices .pj-zoom-tools{display:flex;align-items:center;justify-content:space-between;gap:6px}
-#pj-notices .pj-meta{font-size:.82rem;color:#526176;margin-bottom:10px}
-#pj-notices .pj-slide{touch-action:pan-y pinch-zoom;overflow-wrap:anywhere}
-#pj-notices h5{font-size:1.12rem;color:var(--title);margin:0 0 8px}
-#pj-notices .pj-body{white-space:pre-line;color:var(--dark);margin:0}
-#pj-notices .pj-body.short{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
-#pj-notices .pj-more{background:transparent;padding-inline:0}
-#pj-notices .pj-media{display:grid;gap:10px}
-#pj-notices .pj-media:not(:empty){margin-top:12px}
-#pj-notices .pj-photo{padding:0;overflow:hidden;background:#dce3ed}
-#pj-notices .pj-photo img{width:100%;max-height:240px;object-fit:contain;display:block}
-#pj-notices .pj-nav{margin-top:14px}
-#pj-notices .pj-nav button{min-width:44px}
-#pj-notices .pj-player{position:relative;background:#101b2a;border-radius:15px;overflow:hidden;color:#fff;aspect-ratio:16/9}
-#pj-notices .pj-player video,#pj-notices iframe{display:block;width:100%;height:100%;object-fit:contain;border:0}
-#pj-notices .pj-play{position:absolute;inset:0;width:100%;height:100%;background:transparent;color:white;font-size:1.55rem;display:grid;place-content:center}
-#pj-notices .pj-play span{background:#253954cf;border:1px solid #ffffff61;border-radius:50%;width:54px;height:54px;display:grid;place-content:center}
-#pj-notices .pj-controls{position:absolute;inset:auto 0 0;color:white;background:#132338df;backdrop-filter:blur(9px);padding:4px 8px;transition:opacity .18s;font:12px/1.3 system-ui,sans-serif}
-#pj-notices .pj-controls button{background:transparent;color:white;padding:4px;min-width:36px;min-height:36px}
-#pj-notices .pj-controls input{min-width:24px;width:20%;flex:1;accent-color:#93b8ff;touch-action:none}
-#pj-notices .pj-player.playing .pj-play span{visibility:hidden}
-#pj-notices .pj-player.quiet .pj-controls:not(:focus-within){opacity:0;pointer-events:none}
-#pj-notices .pj-player:fullscreen,#pj-notices .pj-player.pj-expanded{background:#070d16;width:100%;height:100%;border-radius:0}
-#pj-notices .pj-player.pj-expanded{position:fixed;inset:0;z-index:2147483646}
-#pj-notices .pj-zoom{border:0;border-radius:16px;padding:12px;background:#152238;width:min(95vw,850px);max-height:94vh;color:white}
-#pj-notices .pj-zoom::backdrop{background:#0b1423cc}
-#pj-notices .pj-zoom-tools{justify-content:flex-end;margin-bottom:8px}
-#pj-notices .pj-photo-scroll{overflow:auto;max-height:76vh}
-#pj-notices .pj-photo-scroll img{display:block;width:100%;max-width:none;height:auto}
 </style>
 </head>
 <body>
@@ -3730,351 +3611,110 @@ Student Information
 ====================== -->
 
 <div class="section">
-    <div class="card shadow border-0 rounded-4">
-        <details class="pjmc-record-toggle" id="pjmc-student-details">
-            <summary>
-                <span class="section-title" id="pjmc-record-title"
-                      data-i18n="student_information">👨‍🎓 Student Information</span>
-                <span class="pjmc-record-action">
-                    <span class="when-closed">
-                        <i class="fa-solid fa-eye" aria-hidden="true"></i>
-                        <span data-i18n="show_student_info">Show</span>
-                    </span>
-                    <span class="when-open">
-                        <i class="fa-solid fa-eye-slash" aria-hidden="true"></i>
-                        <span data-i18n="hide_student_info">Hide</span>
-                    </span>
-                </span>
-            </summary>
-            <div class="card-body">
-                <table class="pjmc-record" aria-labelledby="pjmc-record-title">
-                    <tbody>
-                    <?php
-                    $pjmcInfoFields = [
-                        'admission_no' => ['Admission No.', 'fa-id-card'],
-                        'father_name'  => ['Father Name', 'fa-user'],
-                        'mobile'       => ['Mobile', 'fa-mobile-screen-button'],
-                        'status'       => ['Status', 'fa-circle-check'],
-                    ];
-                    foreach ($pjmcInfoFields as $fieldKey => [$label, $icon]):
-                        $displayValue = htmlspecialchars(
-                            (string) ($student[$fieldKey] ?? ''),
-                            ENT_QUOTES | ENT_SUBSTITUTE,
-                            'UTF-8'
-                        );
-                    ?>
-                        <tr>
-                            <th scope="row">
-                                <span class="field-label">
-                                    <i class="fa-solid <?= $icon ?>" aria-hidden="true"></i>
-                                    <span data-i18n="<?= $fieldKey ?>"><?= $label ?></span>
-                                </span>
-                            </th>
-                            <td>
-                                <?php if ($fieldKey === 'status' && $displayValue !== ''): ?>
-                                    <span class="badge bg-success"><?= $displayValue ?></span>
-                                <?php else: ?>
-                                    <?= $displayValue !== '' ? $displayValue : '—' ?>
-                                <?php endif; ?>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-        </details>
-    </div>
+
+<h4 class="section-title">
+
+<span data-i18n="student_information">👨‍🎓 Student Information</span>
+
+</h4>
+
+<div class="card shadow border-0 rounded-4">
+
+<div class="card-body">
+
+<table class="table table-borderless mb-0">
+
+<tr>
+
+<td><b data-i18n="admission_no">Admission No.</b></td>
+
+<td>
+
+<?php echo htmlspecialchars((string)($student['admission_no'] ?? '')); ?>
+
+</td>
+
+</tr>
+
+<tr>
+
+<td><b data-i18n="father_name">Father Name</b></td>
+
+<td>
+
+<?php echo htmlspecialchars((string)($student['father_name'] ?? '')); ?>
+
+</td>
+
+</tr>
+
+<tr>
+
+<td><b data-i18n="mobile">Mobile</b></td>
+
+<td>
+
+<?php echo htmlspecialchars((string)($student['mobile'] ?? '')); ?>
+
+</td>
+
+</tr>
+
+<tr>
+
+<td><b data-i18n="status">Status</b></td>
+
+<td>
+
+<span class="badge bg-success">
+
+<?php echo htmlspecialchars((string)($student['status'] ?? '')); ?>
+
+</span>
+
+</td>
+
+</tr>
+
+</table>
+
+</div>
+
+</div>
+
 </div>
 <!-- ==========================================
 Latest Notice
 ========================================== -->
 
-<?php
-/* Active dashboard notices. published_at and expires_at are India-local DATETIME values. */
-$pjStories = [];
-try {
-    $pjStoryQuery = $conn->query("SELECT n.id,n.title_hi,n.title_en,n.title_mai,
-        n.body_hi,n.body_en,n.body_mai,n.published_at,m.media_type,m.media_path,m.poster_path
-        FROM dashboard_notices n LEFT JOIN dashboard_notice_media m ON m.notice_id=n.id
-        WHERE n.status='published' AND n.published_at IS NOT NULL
-          AND n.published_at <= DATE_ADD(UTC_TIMESTAMP(), INTERVAL 330 MINUTE)
-          AND (n.expires_at IS NULL OR n.expires_at > DATE_ADD(UTC_TIMESTAMP(), INTERVAL 330 MINUTE))
-        ORDER BY n.display_order,n.id,m.display_order,m.id");
-    while ($r = $pjStoryQuery->fetch(PDO::FETCH_ASSOC)) {
-        $id = (int)$r['id'];
-        if (!isset($pjStories[$id])) {
-            $pjStories[$id] = array_intersect_key($r, array_flip([
-                'title_hi','title_en','title_mai','body_hi','body_en','body_mai','published_at'
-            ]));
-            $pjStories[$id]['media'] = [];
-        }
-        $path = (string)$r['media_path'];
-        $type = $r['media_type'];
-        if (($type === 'photo' || $type === 'video')
-            && preg_match('~^uploads/dashboard_notices/[a-f0-9]{32}\.(?:jpg|png|webp|mp4)$~D', $path)) {
-            $entry = ['type'=>$type, 'src'=>'../'.$path];
-            if ($type === 'video' && preg_match('~^uploads/dashboard_notices/[a-f0-9]{32}\.(?:jpg|png|webp)$~D', (string)$r['poster_path'])) {
-                $entry['poster'] = '../'.$r['poster_path'];
-            }
-            $pjStories[$id]['media'][] = $entry;
-        } elseif ($type === 'youtube' && preg_match('~^https://www\.youtube\.com/watch\?v=([A-Za-z0-9_-]{11})$~D', $path, $yt)) {
-            $pjStories[$id]['media'][] = ['type'=>'youtube','id'=>$yt[1]];
-        }
-    }
-} catch (Throwable $e) {
-    error_log('PJMC student notices: '.$e->getMessage());
-    $pjStories = [];
-}
-?>
-<?php if ($pjStories): ?>
-<section class="section" id="pj-notices" aria-labelledby="pj-notice-heading">
-<h4 class="section-title" id="pj-notice-heading" data-i18n="latest_notice">📢 नवीनतम सूचना</h4>
-<div class="card shadow border-0 rounded-4"><div class="card-body">
-    <div class="pj-bars" aria-hidden="true"></div>
-    <div class="pj-meta"><time></time><span class="pj-count"></span></div>
-    <article class="pj-slide">
-        <h5></h5><p class="pj-body"></p><button type="button" class="pj-more"></button>
-        <div class="pj-media"></div>
-    </article>
-    <nav class="pj-nav" aria-label="Notices">
-        <button type="button" class="pj-prev">‹</button>
-        <button type="button" class="pj-timer"></button>
-        <button type="button" class="pj-next">›</button>
-    </nav>
-</div></div>
-<dialog class="pj-zoom">
-    <div class="pj-zoom-tools"><button type="button" class="pj-out">−</button><button type="button" class="pj-in">+</button><button type="button" class="pj-close">×</button></div>
-    <div class="pj-photo-scroll"><img alt=""></div>
-</dialog>
-<script type="application/json" class="pj-data"><?= json_encode(array_values($pjStories), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_INVALID_UTF8_SUBSTITUTE) ?></script>
-</section>
-<script>
-(() => {
-    const root = document.getElementById('pj-notices');
-    if (!root) return;
-    const get = s => root.querySelector(s);
-    const slides = JSON.parse(get('.pj-data').textContent);
-    if (!slides.length) return;
-    const words = {
-        hi:['पिछला','अगला','रोकें','जारी रखें','पूरा पढ़ें','कम दिखाएँ','फोटो खोलें','चलाएँ','रोकें','आवाज़','पूरी स्क्रीन','बंद करें','वीडियो नहीं चल सका','YouTube पर खोलें','समय','ज़ूम बढ़ाएँ','ज़ूम घटाएँ'],
-        en:['Previous','Next','Pause slides','Resume slides','Read more','Show less','Open photo','Play','Pause','Sound','Fullscreen','Close','Video unavailable','Open on YouTube','Seek','Zoom in','Zoom out'],
-        mai:['पछिला','अगिला','रोकू','आगाँ बढ़ाउ','पूरा पढ़ू','कम देखाउ','फोटो खोलू','चलाउ','रोकू','आवाज','पूरा स्क्रीन','बंद करू','वीडियो नहि चलल','YouTube पर खोलू','समय','पैघ करू','छोट करू']
-    };
-    let lang = 'hi';
-    try { const saved = localStorage.getItem('pjmc_language'); if (Object.prototype.hasOwnProperty.call(words,saved)) lang = saved; } catch (_) {}
-    const tr = i => words[lang][i];
-    const el = (tag, cls) => { const n = document.createElement(tag); n.className = cls; return n; };
-    const button = (cls, text, label) => {
-        const b = el('button',cls); b.type='button'; b.textContent=text; b.setAttribute('aria-label',label); return b;
-    };
-    const media = get('.pj-media'), bars = get('.pj-bars'), body = get('.pj-body');
-    const zoom = get('.pj-zoom'), photo = zoom.querySelector('img');
-    let index=0, elapsed=0, last=0, raf=0, held=false, manual=false, expanded=false;
-    let visible=false, gesture=null, suppressClick=0, zoomFactor=1, fullBox=null;
-    const many=slides.length>1;
-    const segments=slides.map(() => {
-        const segment=el('span',''), fill=el('i','');
-        segment.append(fill); bars.append(segment); return fill;
-    });
-    function fraction(v) {
-        segments[index].style.transform='scaleX('+Math.max(0,Math.min(1,v))+')';
-    }
-    function canAdvance() {
-        return many && visible && !document.hidden && !held && !manual && !expanded
-            && !zoom.open && !media.querySelector('.pj-player') && elapsed<8000;
-    }
-    function tick(now) {
-        raf=0;
-        if (!canAdvance()) { last=0; return; }
-        elapsed += last ? Math.min(now-last,250) : 0;
-        last=now;
-        fraction(elapsed/8000);
-        if (elapsed>=8000 && index<slides.length-1) { show(index+1); return; }
-        if (elapsed<8000) raf=requestAnimationFrame(tick);
-    }
-    function restartClock() {
-        if (raf) cancelAnimationFrame(raf);
-        last=0; raf=0;
-        if (canAdvance()) raf=requestAnimationFrame(tick);
-    }
-    function label(elm,i) { elm.setAttribute('aria-label',tr(i)); elm.title=tr(i); }
-    function textFor(s, key) {
-        for (const l of [lang,'hi','en','mai']) {
-            const text=s[key+'_'+l];
-            if (typeof text==='string' && text.trim()) return text;
-        }
-        return '';
-    }
-    function setText() {
-        const s=slides[index], title=get('h5');
-        title.textContent=textFor(s,'title'); title.hidden=!title.textContent;
-        body.textContent=textFor(s,'body'); body.hidden=!body.textContent;
-        body.classList.toggle('short',!expanded);
-        const more=get('.pj-more');
-        more.textContent=tr(expanded?5:4);
-        more.hidden=!expanded && body.scrollHeight<=body.clientHeight+1;
-        const time=get('time');
-        time.dateTime=(s.published_at||'').replace(' ','T')+'+05:30';
-        const date=new Date(time.dateTime);
-        time.textContent=Number.isNaN(+date)?'':date.toLocaleDateString(lang==='en'?'en-IN':lang==='mai'?'mai-IN':'hi-IN',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'});
-        label(get('.pj-prev'),0);label(get('.pj-next'),1);
-        get('.pj-timer').textContent=tr(manual?3:2);
-        label(get('.pj-in'),15);label(get('.pj-out'),16);label(get('.pj-close'),11);
-        zoom.setAttribute('aria-label',tr(6));
-        media.querySelectorAll('[data-word]').forEach(n=>label(n,Number(n.dataset.word)));
-        media.querySelectorAll('.pj-youtube-link').forEach(n=>n.textContent=tr(13));
-    }
-    function stopMedia() {
-        media.querySelectorAll('video').forEach(v=>v.pause());
-        media.querySelectorAll('iframe').forEach(f=>f.remove());
-    }
-    function closeOverlay() {
-        if (zoom.open) zoom.close();
-        if (fullBox) { fullBox.classList.remove('pj-expanded'); fullBox=null; }
-        restartClock();
-    }
-    function openOverlay(kind) {
-        history.pushState(Object.assign({},history.state,{pjNoticeOverlay:kind}),'',location.href);
-    }
-    function dismiss() {
-        if (history.state && history.state.pjNoticeOverlay) history.back();
-        else closeOverlay();
-    }
-    window.addEventListener('popstate',closeOverlay);
-    zoom.addEventListener('cancel',e=>{e.preventDefault();dismiss();});
-    get('.pj-close').onclick=dismiss;
-    function resizePhoto(by) {zoomFactor=Math.max(1,Math.min(4,zoomFactor+by));photo.style.width=(100*zoomFactor)+'%';}
-    get('.pj-in').onclick=()=>resizePhoto(.5);
-    get('.pj-out').onclick=()=>resizePhoto(-.5);
-    photo.ondblclick=()=>resizePhoto(zoomFactor>1?-3:1);
-    document.addEventListener('keydown',e=>{if(e.key==='Escape' && fullBox)dismiss();});
-    function wordButton(cls,text,i) {
-        const b=button(cls,text,tr(i)); b.dataset.word=i; return b;
-    }
-    const stamp=s=>{const n=Math.max(0,Math.floor(s||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');};
-    function makePlayer(m) {
-        const box=el('div','pj-player'), v=el('video','');
-        v.playsInline=true;v.preload='metadata';v.src=m.src;
-        if(m.poster)v.poster=m.poster;
-        const play=wordButton('pj-play','',7), glyph=el('span','');
-        glyph.textContent='▶';play.append(glyph);
-        const controls=el('div','pj-controls'), clock=el('span',''), seek=el('input','');
-        clock.textContent='0:00 / 0:00';
-        seek.type='range';seek.min='0';seek.max='100';seek.step='.1';seek.value='0';
-        seek.dataset.word=14;label(seek,14);
-        const mute=wordButton('','🔊',9), full=wordButton('','⛶',10);
-        controls.append(clock,seek,mute,full);box.append(v,play,controls);
-        let timeout;
-        function reveal() {
-            box.classList.remove('quiet');clearTimeout(timeout);
-            if (!v.paused) timeout=setTimeout(()=>box.classList.add('quiet'),2300);
-        }
-        box.onpointermove=reveal;
-        v.onplay=()=>{
-            media.querySelectorAll('video').forEach(other=>{if(other!==v)other.pause();});
-            media.querySelectorAll('iframe').forEach(f=>{const host=f.parentNode;f.remove();host.querySelector('button').hidden=false;});
-            box.classList.add('playing'); play.dataset.word=8;label(play,8);reveal();
-        };
-        v.onpause=()=>{
-            box.classList.remove('playing','quiet');clearTimeout(timeout);
-            play.dataset.word=7;label(play,7);
-        };
-        const sync=()=>{
-            if (!Number.isFinite(v.duration)||!v.duration) return;
-            clock.textContent=stamp(v.currentTime)+' / '+stamp(v.duration);
-            seek.value=100*v.currentTime/v.duration;
-            if(v.currentTime>0)fraction(v.currentTime/v.duration);
-        };
-        v.ontimeupdate=sync;v.onloadedmetadata=sync;
-        v.onended=()=>{
-            if (fullBox || document.fullscreenElement || zoom.open) return;
-            if(index<slides.length-1 && !media.querySelector('.pj-youtube') &&
-                Array.from(media.querySelectorAll('video')).every(other=>other.ended))show(index+1);
-        };
-        play.onclick=async()=>{
-            if(!v.paused) {v.pause();return;}
-            try {await v.play();} catch (_) {if(box.isConnected)clock.textContent=tr(12);}
-        };
-        v.onerror=()=>{clock.textContent=tr(12);box.classList.remove('quiet');};
-        seek.oninput=()=>{if(Number.isFinite(v.duration))v.currentTime=Number(seek.value)*v.duration/100;reveal();};
-        mute.onclick=()=>{v.muted=!v.muted;mute.textContent=v.muted?'🔇':'🔊';mute.setAttribute('aria-pressed',String(v.muted));reveal();};
-        full.onclick=async()=>{
-            if(fullBox) {dismiss();return;}
-            if(document.fullscreenElement) {await document.exitFullscreen();return;}
-            try {await box.requestFullscreen();}
-            catch (_) {fullBox=box;box.classList.add('pj-expanded');openOverlay('video');}
-        };
-        return box;
-    }
-    function addMedia(m) {
-        if(m.type==='video'){media.append(makePlayer(m));return;}
-        if(m.type==='photo'){
-            const b=wordButton('pj-photo','',6), img=el('img','');
-            img.src=m.src;img.alt='';img.loading='lazy';b.append(img);media.append(b);
-            b.onclick=()=>{park();zoomFactor=1;photo.style.width='100%';photo.src=m.src;zoom.showModal();openOverlay('photo');restartClock();};
-            return;
-        }
-        const box=el('div','pj-player pj-youtube'), b=wordButton('pj-play','',7),g=el('span','');
-        g.textContent='▶'; b.append(g);box.append(b);media.append(box);
-        const link=el('a','pj-youtube-link');link.textContent=tr(13);
-        link.href='https://www.youtube.com/watch?v='+m.id;link.target='_blank';link.rel='noopener noreferrer';media.append(link);
-        b.onclick=()=>{
-            media.querySelectorAll('video').forEach(v=>v.pause());
-            media.querySelectorAll('iframe').forEach(f=>{const host=f.parentNode;f.remove();host.querySelector('button').hidden=false;});
-            const frame=el('iframe','');frame.allow='autoplay; fullscreen';frame.allowFullscreen=true;
-            frame.title='YouTube';frame.src='https://www.youtube-nocookie.com/embed/'+m.id+'?autoplay=1&playsinline=1';
-            b.hidden=true;box.append(frame);
-        };
-    }
-    function show(i) {
-        if(i<0||i>=slides.length)return;
-        stopMedia();media.replaceChildren();index=i;elapsed=0;expanded=false;manual=false;
-        slides[i].media.forEach(addMedia);
-        segments.forEach((f,k)=>f.style.transform='scaleX('+(k<i?1:0)+')');
-        bars.hidden=!many;get('.pj-nav').hidden=!many;get('.pj-count').textContent=many?(i+1)+'/'+slides.length:'';
-        get('.pj-prev').disabled=i===0;get('.pj-next').disabled=i===slides.length-1;
-        get('.pj-timer').hidden=!!media.querySelector('.pj-player');
-        setText();restartClock();
-    }
-    get('.pj-prev').onclick=()=>show(index-1);get('.pj-next').onclick=()=>show(index+1);
-    get('.pj-more').onclick=()=>{expanded=!expanded;setText();restartClock();};
-    get('.pj-timer').onclick=()=>{manual=!manual;setText();restartClock();};
-    const region=get('.pj-slide');
-    region.onpointerdown=e=>{
-        if(!e.isPrimary || e.target.closest('.pj-controls,iframe,input') || fullBox || document.fullscreenElement)return;
-        gesture={x:e.clientX,y:e.clientY};held=true;restartClock();
-    };
-    function finish(e) {
-        if(!gesture)return;
-        const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
-        gesture=null;held=false;restartClock();
-        if(e.type==='pointerup' && Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*1.3){
-            suppressClick=performance.now()+450;show(index+(dx<0?1:-1));
-        }
-    }
-    window.addEventListener('pointerup',finish);
-    window.addEventListener('pointercancel',finish);
-    region.addEventListener('click',e=>{
-        if(performance.now()<suppressClick){e.preventDefault();e.stopImmediatePropagation();}
-    },true);
-    function park() {
-        stopMedia();
-        media.querySelectorAll('.pj-youtube button').forEach(b=>b.hidden=false);
-        held=false;gesture=null;last=0;
-    }
-    document.addEventListener('visibilitychange',()=>{if(document.hidden)park();restartClock();});
-    window.addEventListener('pagehide',park);
-    window.addEventListener('pjmc-notice-language',e=>{if(words[e.detail]){lang=e.detail;setText();}});
-    window.addEventListener('resize',setText);
-    new IntersectionObserver(([entry])=>{
-        visible=entry.isIntersecting;
-        if(!visible && !fullBox && !document.fullscreenElement && !zoom.open)park();
-        restartClock();
-    }).observe(root);
-    show(0);
-})();
-</script>
-<?php endif; ?>
+<div class="section">
+
+<h4 class="section-title">
+<span data-i18n="latest_notice">📢 Latest Notice</span>
+
+</h4>
+
+<div class="card shadow border-0 rounded-4">
+
+<div class="card-body">
+
+<h5>
+
+<span data-i18n="welcome_notice">🎉 ❤️Welcome to PJMC❤️</span>
+
+</h5>
+
+<p class="text-muted">
+
+<span data-i18n="all_notices">All notices will appear here.</span>
+
+</p>
+
+</div>
+
+</div>
+
+</div>
 
 </div>
 
@@ -6881,8 +6521,6 @@ const LANG = {
         current_class:"वर्तमान कक्षा",
         roll_number:"रोल नंबर",
         student_information:"👨‍🎓 विद्यार्थी की जानकारी",
-        show_student_info:"दिखाएँ",
-        hide_student_info:"छिपाएँ",
         admission_no:"नामांकन संख्या",
         father_name:"पिता का नाम",
         mobile:"मोबाइल नंबर",
@@ -6945,8 +6583,6 @@ const LANG = {
         current_class:"अहाँक कक्षा",
         roll_number:"रोल नंबर",
         student_information:"अहाँक पूरा परिचय",
-        show_student_info:"देखाउ",
-        hide_student_info:"नुकाउ",
         admission_no:"नामांकन संख्या",
         father_name:"पिताक नाम",
         mobile:"मोबाइल नंबर",
@@ -7009,8 +6645,6 @@ const LANG = {
         current_class:"Current Class",
         roll_number:"Roll Number",
         student_information:"👨‍🎓 Student Information",
-        show_student_info:"Show",
-        hide_student_info:"Hide",
         admission_no:"Admission No.",
         father_name:"Father Name",
         mobile:"Mobile",
@@ -7091,7 +6725,6 @@ function setLanguage(lang){
     );
 
 
-    window.dispatchEvent(new CustomEvent('pjmc-notice-language', {detail:lang}));
     updateGreeting(lang);
 
 
@@ -8633,18 +8266,6 @@ require_once __DIR__ . '/video_offer_widget.php';
     document.addEventListener('visibilitychange', function () { tick(false); });
     window.addEventListener('pageshow', function () { tick(false); });
     tick(false);
-})();
-</script>
-
-<script>
-(() => {
-    const details = document.getElementById('pjmc-student-details');
-    if (!details) return;
-    function closeStudentInfo() { details.open = false; }
-    window.addEventListener('pagehide', closeStudentInfo);
-    window.addEventListener('pageshow', (event) => {
-        if (event.persisted) closeStudentInfo();
-    });
 })();
 </script>
 
