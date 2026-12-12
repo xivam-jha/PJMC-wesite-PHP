@@ -1,72 +1,29 @@
 <?php
 
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
-
-/*
-=========================================================
-PJMC STUDENT ERP
-Homework - View
-File: student/homework/view.php
-=========================================================
-*/
-
-/*
-=========================================================
-STUDENT SESSION
-=========================================================
-*/
+ini_set('display_errors', 0);
+ini_set('display_startup_errors', 0);
 
 if (session_status() === PHP_SESSION_NONE) {
     session_name('PJMC_STUDENT_SESSION');
     session_start();
 }
 
-/*
-=========================================================
-LOGIN CHECK
-=========================================================
-*/
-
 if (!isset($_SESSION['student_id'])) {
     header("Location: ../login.php");
     exit;
 }
 
-/*
-=========================================================
-DATABASE
-=========================================================
-*/
-
 require_once("../../config.php");
-
-/*
-=========================================================
-STUDENT
-=========================================================
-*/
 
 $studentId = (int) $_SESSION['student_id'];
 
-/*
-=========================================================
-HOMEWORK ID
-=========================================================
-*/
-
-$id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
+$id = isset($_GET['id']) && is_string($_GET['id']) ? (int) $_GET['id'] : 0;
 
 if ($id <= 0) {
     header("Location: index.php");
     exit;
 }
-
-/*
-=========================================================
-LOAD HOMEWORK
-=========================================================
-*/
 
 $stmt = $conn->prepare("
     SELECT *
@@ -84,12 +41,6 @@ if (!$homework) {
     die("Homework Not Found");
 }
 
-/*
-=========================================================
-CHECK STUDENT CLASS
-=========================================================
-*/
-
 $stmt = $conn->prepare("
     SELECT class
     FROM students
@@ -106,11 +57,6 @@ if (!$student) {
     die("Student Not Found");
 }
 
-/*
- * Support both a single class (e.g. 8) and multiple classes
- * stored as a comma-separated list (e.g. 8,9,10), consistent
- * with the homework list page's FIND_IN_SET class filtering.
- */
 $studentClass = trim((string)($student['class'] ?? ''));
 $homeworkClassValue = trim((string)($homework['class'] ?? ''));
 $homeworkClassList = preg_split('/\s*,\s*/', $homeworkClassValue, -1, PREG_SPLIT_NO_EMPTY);
@@ -120,12 +66,6 @@ if ($studentClass === '' || !in_array($studentClass, $homeworkClassList, true)) 
     http_response_code(403);
     die("You are not authorized to view this homework.");
 }
-
-/*
-=========================================================
-SAVE HOMEWORK VIEW
-=========================================================
-*/
 
 $ip = $_SERVER['REMOTE_ADDR'] ?? '';
 
@@ -161,27 +101,21 @@ if (!$check->fetch(PDO::FETCH_ASSOC)) {
     ]);
 }
 
-/*
-=========================================================
-SAFE DISPLAY VALUES
-=========================================================
-*/
-
 $title = htmlspecialchars(
     $homework['title'] ?? '',
-    ENT_QUOTES,
+    ENT_QUOTES | ENT_SUBSTITUTE,
     'UTF-8'
 );
 
 $subject = htmlspecialchars(
     $homework['subject'] ?? '',
-    ENT_QUOTES,
+    ENT_QUOTES | ENT_SUBSTITUTE,
     'UTF-8'
 );
 
 $class = htmlspecialchars(
     (string)($homework['class'] ?? ''),
-    ENT_QUOTES,
+    ENT_QUOTES | ENT_SUBSTITUTE,
     'UTF-8'
 );
 
@@ -197,7 +131,7 @@ $downloadUrl = 'download.php?id=' . (int)$homework['id'];
 
 $dueDate = '';
 
-if (!empty($homework['due_date'])) {
+if (!empty($homework['due_date']) && strpos((string)$homework['due_date'], '0000-00-00') !== 0) {
     $timestamp = strtotime($homework['due_date']);
 
     if ($timestamp !== false) {
@@ -205,1099 +139,204 @@ if (!empty($homework['due_date'])) {
     }
 }
 
+$rawSubject = trim((string)($homework['subject'] ?? ''));
+$themes = [
+    'mathematics' => ['#3269d2','#80aaff','#17418d'],
+    'science' => ['#168b78','#72d5b9','#075e51'],
+    'social science' => ['#537ca8','#9abfdf','#315477']
+];
+$subjectKey = strtolower($rawSubject);
+list($accent,$light,$dark) = $themes[$subjectKey] ?? ['#9365c8','#c5a0ee','#633a9a'];
+$backSubject = isset($themes[$subjectKey]) ? $rawSubject : 'Other';
+$backUrl = 'subject.php?subject=' . urlencode($backSubject);
+$created = (string)($homework['created_at'] ?? '');
+$createdTs = $created !== '' && strpos($created,'0000-00-00') !== 0 ? strtotime($created) : false;
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-
 <meta charset="UTF-8">
-
-<meta
-    name="viewport"
-    content="width=device-width, initial-scale=1"
->
-
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#edf1f7">
 <title>View Homework | PJMC Student ERP</title>
-
-<link
-    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-    rel="stylesheet"
->
-
-<link
-    rel="stylesheet"
-    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
->
-
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 <style>
-
-/* =========================================
-   PAGE
-========================================= */
-
-body {
-    background: #eef3fb;
-    color: #172033;
-    font-family: Arial, sans-serif;
-}
-
-.homework-card {
-    border: none;
-    border-radius: 20px;
-    box-shadow: 0 8px 25px rgba(0, 0, 0, .08);
-    transition: transform .3s, box-shadow .3s;
-}
-
-.homework-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 15px 35px rgba(13, 110, 253, .15);
-}
-
-.homework-description {
-    overflow-wrap: anywhere;
-    line-height: 1.8;
-}
-
-/* =========================================
-   PREMIUM GLASS DOWNLOAD POPUP
-========================================= */
-
-.download-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 99999;
-
-    display: none;
-    align-items: center;
-    justify-content: center;
-
-    padding: 16px;
-
-    background: rgba(7, 13, 32, .76);
-
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-}
-
-.download-overlay.active {
-    display: flex;
-    -webkit-animation: overlayFade .25s ease both;
-    animation: overlayFade .25s ease both;
-}
-
-.download-glass {
-    position: relative;
-    width: 100%;
-    max-width: 450px;
-    max-height: 92vh;
-    overflow-y: auto;
-
-    padding: 28px;
-
-    color: #fff;
-
-    border: 1px solid rgba(255, 255, 255, .24);
-    border-radius: 26px;
-
-    background:
-        radial-gradient(
-            circle at top right,
-            rgba(102, 126, 234, .28),
-            transparent 42%
-        ),
-        linear-gradient(
-            145deg,
-            rgba(255, 255, 255, .17),
-            rgba(255, 255, 255, .055)
-        );
-
-    box-shadow:
-        0 25px 80px rgba(0, 0, 0, .42),
-        inset 0 1px 0 rgba(255, 255, 255, .12);
-
-}
-
-/* Start the card entrance animation only when the hidden overlay becomes visible. */
-.download-overlay.active .download-glass {
-    -webkit-animation: glassEnter .35s ease both;
-    animation: glassEnter .35s ease both;
-}
-
-.download-icon {
-    width: 72px;
-    height: 72px;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    margin: 0 auto 18px;
-
-    border-radius: 23px;
-
-    color: #fff;
-    font-size: 30px;
-
-    background: linear-gradient(135deg, #4776e6, #8e54e9);
-
-    box-shadow: 0 8px 30px rgba(93, 92, 230, .38);
-}
-
-.download-file-name {
-    max-width: 100%;
-    overflow-wrap: anywhere;
-    color: rgba(255, 255, 255, .68);
-    font-size: 13px;
-}
-
-.download-progress-track {
-    width: 100%;
-    height: 11px;
-
-    margin: 22px 0 12px;
-
-    overflow: hidden;
-    border-radius: 20px;
-
-    background: rgba(255, 255, 255, .15);
-}
-
-.download-progress-fill {
-    width: 0;
-    height: 100%;
-
-    border-radius: inherit;
-
-    background: linear-gradient(
-        90deg,
-        #49eacb,
-        #63a4ff,
-        #b58cff
-    );
-
-    box-shadow: 0 0 15px rgba(99, 164, 255, .45);
-
-    transition: width .15s linear;
-}
-
-/* Native Android DownloadManager: animated indeterminate progress */
-.download-overlay.native-download-mode.indeterminate .download-progress-fill {
-    width: 42%;
-    background: linear-gradient(
-        90deg,
-        rgba(73, 234, 203, .35),
-        #49eacb,
-        #63a4ff,
-        #b58cff,
-        rgba(181, 140, 255, .35)
-    );
-    background-size: 220% 100%;
-    -webkit-animation: nativeProgressSlide 1.35s ease-in-out infinite,
-                       nativeProgressGlow 1.5s ease-in-out infinite alternate;
-    animation: nativeProgressSlide 1.35s ease-in-out infinite,
-               nativeProgressGlow 1.5s ease-in-out infinite alternate;
-}
-
-.download-overlay.native-download-mode .download-icon i {
-    -webkit-animation: nativeCloudFloat 1.5s ease-in-out infinite;
-    animation: nativeCloudFloat 1.5s ease-in-out infinite;
-}
-
-.download-overlay.native-download-mode .download-icon {
-    -webkit-animation: nativeIconGlow 1.6s ease-in-out infinite alternate;
-    animation: nativeIconGlow 1.6s ease-in-out infinite alternate;
-}
-
-@-webkit-keyframes nativeProgressSlide {
-    0%   { -webkit-transform: translateX(-115%); transform: translateX(-115%); background-position: 0% 50%; }
-    50%  { -webkit-transform: translateX(75%); transform: translateX(75%); background-position: 100% 50%; }
-    100% { -webkit-transform: translateX(240%); transform: translateX(240%); background-position: 0% 50%; }
-}
-
-@keyframes nativeProgressSlide {
-    0%   { transform: translateX(-115%); background-position: 0% 50%; }
-    50%  { transform: translateX(75%); background-position: 100% 50%; }
-    100% { transform: translateX(240%); background-position: 0% 50%; }
-}
-
-@-webkit-keyframes nativeProgressGlow {
-    from { opacity: .72; -webkit-filter: brightness(.95); filter: brightness(.95); }
-    to   { opacity: 1; -webkit-filter: brightness(1.25); filter: brightness(1.25); }
-}
-
-@keyframes nativeProgressGlow {
-    from { opacity: .72; filter: brightness(.95); }
-    to   { opacity: 1; filter: brightness(1.25); }
-}
-
-@-webkit-keyframes nativeCloudFloat {
-    0%, 100% { -webkit-transform: translateY(0) scale(1); transform: translateY(0) scale(1); }
-    50%      { -webkit-transform: translateY(-4px) scale(1.06); transform: translateY(-4px) scale(1.06); }
-}
-
-@keyframes nativeCloudFloat {
-    0%, 100% { transform: translateY(0) scale(1); }
-    50%      { transform: translateY(-4px) scale(1.06); }
-}
-
-@-webkit-keyframes nativeIconGlow {
-    from { box-shadow: 0 8px 24px rgba(93, 92, 230, .3); }
-    to   { box-shadow: 0 8px 38px rgba(99, 164, 255, .72); }
-}
-
-@keyframes nativeIconGlow {
-    from { box-shadow: 0 8px 24px rgba(93, 92, 230, .3); }
-    to   { box-shadow: 0 8px 38px rgba(99, 164, 255, .72); }
-}
-
-.download-percent {
-    font-size: 22px;
-    font-weight: 800;
-}
-
-.download-status {
-    color: #c9d7ff;
-    font-size: 12px;
-    text-align: right;
-}
-
-.download-stats {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-    margin-top: 22px;
-}
-
-.download-stat {
-    min-width: 0;
-    padding: 14px;
-
-    border: 1px solid rgba(255, 255, 255, .13);
-    border-radius: 16px;
-
-    background: rgba(255, 255, 255, .075);
-}
-
-.download-stat small {
-    display: block;
-    margin-bottom: 7px;
-
-    color: rgba(255, 255, 255, .66);
-    font-size: 11px;
-}
-
-.download-stat strong {
-    display: block;
-    overflow-wrap: anywhere;
-
-    color: #fff;
-    font-size: 14px;
-    font-weight: 700;
-}
-
-.download-cancel {
-    width: 100%;
-    margin-top: 22px;
-    padding: 12px;
-
-    color: #fff;
-
-    border: 1px solid rgba(255, 255, 255, .25);
-    border-radius: 14px;
-
-    background: rgba(255, 255, 255, .08);
-
-    transition: background .2s;
-}
-
-.download-cancel:hover {
-    background: rgba(255, 255, 255, .16);
-}
-
-.download-cancel:disabled {
-    opacity: .5;
-    cursor: not-allowed;
-}
-
-.download-note {
-    margin-top: 12px;
-    color: rgba(255, 255, 255, .58);
-    font-size: 11px;
-    text-align: center;
-}
-
-/* Repeated-click lock: button remains tappable so the explanatory popup can open. */
-.download-button-processing {
-    opacity: .88;
-    border-color: rgba(99, 164, 255, .65) !important;
-    box-shadow: 0 0 0 2px rgba(99, 164, 255, .12), 0 8px 22px rgba(46, 111, 230, .18) !important;
-}
-.download-button-processing .fa-spinner {
-    animation: downloadLockSpin .9s linear infinite;
-}
-@keyframes downloadLockSpin { to { transform: rotate(360deg); } }
-@-webkit-keyframes downloadLockSpin { to { -webkit-transform: rotate(360deg); transform: rotate(360deg); } }
-
-.download-already-overlay { z-index: 100001; }
-.download-already-overlay .download-icon {
-    background: linear-gradient(135deg, #2388ff, #3d5afe);
-    box-shadow: 0 8px 30px rgba(35, 136, 255, .42);
-}
-.download-already-copy {
-    margin: 0;
-    color: rgba(255,255,255,.88);
-    font-size: 14px;
-    line-height: 1.7;
-    text-align: center;
-}
-.download-already-tip {
-    margin-top: 12px;
-    padding: 12px 14px;
-    border: 1px solid rgba(99,164,255,.28);
-    border-radius: 14px;
-    color: #dce8ff;
-    background: rgba(61,90,254,.12);
-    font-size: 12px;
-    line-height: 1.6;
-    text-align: center;
-}
-
-@-webkit-keyframes overlayFade {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
-@keyframes overlayFade {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
-@-webkit-keyframes glassEnter {
-    from { opacity: 0; -webkit-transform: translateY(16px) scale(.97); transform: translateY(16px) scale(.97); }
-    to   { opacity: 1; -webkit-transform: translateY(0) scale(1); transform: translateY(0) scale(1); }
-}
-
-@keyframes glassEnter {
-    from {
-        opacity: 0;
-        -webkit-transform: translateY(16px) scale(.97);
-        transform: translateY(16px) scale(.97);
-    }
-    to {
-        opacity: 1;
-        -webkit-transform: translateY(0) scale(1);
-        transform: translateY(0) scale(1);
-    }
-}
-
-@media (max-width: 420px) {
-    .download-glass {
-        padding: 22px;
-        border-radius: 22px;
-    }
-
-    .download-stat {
-        padding: 12px;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .download-overlay,
-    .download-glass {
-        animation: none;
-    }
-
-    .download-progress-fill {
-        transition: none;
-    }
-}
-
-
-
-/* =========================================================
-   PJMC PREMIUM GLASS LAYER — VISUAL-ONLY ENHANCEMENTS
-   Existing PHP, access checks, download lock, progress logic,
-   and Bottom Navigation are intentionally preserved.
-   ========================================================= */
 :root {
-    --pjmc-glass-border: rgba(255,255,255,.72);
-    --pjmc-glass-surface: rgba(255,255,255,.68);
-    --pjmc-glass-shadow: 0 22px 60px rgba(31,48,89,.12);
-    --pjmc-blue: #376cf6;
-    --pjmc-violet: #7958e8;
+    --hv-accent:<?= $accent ?>; --hv-light:<?= $light ?>; --hv-dark:<?= $dark ?>;
+    --hv-tint:<?= $light ?>35; --hv-bg:#edf1f7; --hv-text:#26374e; --hv-muted:#65758b;
+    --hv-shadow:7px 7px 17px #9eadc252,-7px -7px 17px #ffffffed;
+    --hv-inset:inset 3px 3px 7px #dbe3ef,inset -3px -3px 7px #fff;
 }
-
-html { scroll-behavior: smooth; }
-body {
-    min-height: 100vh;
-    background:
-        radial-gradient(ellipse at 7% 4%, rgba(115,153,255,.22), transparent 34%),
-        radial-gradient(ellipse at 94% 22%, rgba(174,134,255,.18), transparent 33%),
-        radial-gradient(ellipse at 50% 100%, rgba(88,210,205,.12), transparent 36%),
-        linear-gradient(145deg, #f5f8ff 0%, #edf2ff 48%, #f7f4ff 100%);
-    background-attachment: fixed;
-    color: #17233e;
-    -webkit-tap-highlight-color: transparent;
-}
-
-body::before,
-body::after {
-    content: "";
-    position: fixed;
-    width: 230px;
-    height: 230px;
-    border-radius: 50%;
-    pointer-events: none;
-    filter: blur(2px);
-    opacity: .45;
-    z-index: 0;
-}
-body::before {
-    top: 16%;
-    left: -145px;
-    background: radial-gradient(circle, rgba(101,143,255,.22), rgba(101,143,255,0));
-}
-body::after {
-    right: -150px;
-    bottom: 8%;
-    background: radial-gradient(circle, rgba(161,112,250,.20), rgba(161,112,250,0));
-}
-
-.container.py-4 {
-    position: relative;
-    z-index: 1;
-    width: min(100% - 8px, 920px);
-    max-width: 920px;
-    padding-top: 24px !important;
-    padding-bottom: 38px !important;
-    animation: pjmcPageEnter .48s cubic-bezier(.2,.7,.2,1) both;
-}
-
-.homework-card {
-    position: relative;
-    overflow: hidden;
-    border: 1px solid var(--pjmc-glass-border) !important;
-    border-radius: 28px !important;
-    background: var(--pjmc-glass-surface) !important;
-    -webkit-backdrop-filter: blur(22px) saturate(145%);
-    backdrop-filter: blur(22px) saturate(145%);
-    box-shadow: var(--pjmc-glass-shadow), inset 0 1px 0 rgba(255,255,255,.9) !important;
-    transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
-}
-.homework-card::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 10%;
-    right: 10%;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,.98), transparent);
-    pointer-events: none;
-}
-.homework-card:hover {
-    transform: translateY(-2px);
-    border-color: rgba(255,255,255,.95) !important;
-    box-shadow: 0 28px 68px rgba(39,69,132,.15), inset 0 1px 0 #fff !important;
-}
-.homework-card .card-body { position: relative; z-index: 1; }
-.homework-card h2 {
-    color: #1a2850;
-    font-size: clamp(1.45rem, 4vw, 2rem);
-    letter-spacing: -.035em;
-    line-height: 1.25;
-    overflow-wrap: anywhere;
-}
-.homework-card hr {
-    opacity: .5;
-    border-color: rgba(91,113,163,.25);
-    margin: 1.15rem 0;
-}
-
-/* Frosted subject/class/deadline badges */
-.homework-card .badge {
-    border: 1px solid rgba(255,255,255,.62);
-    border-radius: 12px;
-    padding: 8px 12px;
-    font-size: 11px;
-    letter-spacing: .01em;
-    box-shadow: 0 5px 12px rgba(34,51,92,.045);
-}
-.homework-card .badge.bg-primary {
-    background: rgba(74,115,242,.12) !important;
-    color: #3158c8 !important;
-}
-.homework-card .badge.bg-success {
-    background: rgba(35,165,116,.12) !important;
-    color: #157a58 !important;
-}
-.homework-card .badge.bg-warning {
-    background: rgba(255,196,64,.22) !important;
-    color: #805409 !important;
-}
-
-/* Homework content becomes a light frosted panel */
-.homework-description {
-    margin-top: 6px;
-    padding: clamp(16px, 3.2vw, 23px) !important;
-    border: 1px solid rgba(255,255,255,.88) !important;
-    border-radius: 20px !important;
-    background: rgba(255,255,255,.56) !important;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 8px 25px rgba(49,70,120,.045);
-    color: #35425e;
-    line-height: 1.85;
-}
-.homework-description h5 {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    color: #263761;
-    font-weight: 800;
-}
-.homework-description h5 i {
-    width: 34px;
-    height: 34px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 11px;
-    color: #fff !important;
-    background: linear-gradient(135deg, var(--pjmc-blue), var(--pjmc-violet));
-    box-shadow: 0 7px 17px rgba(77,105,222,.24);
-}
-.homework-card .alert.alert-danger {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 13px 16px;
-    border: 1px solid rgba(255,255,255,.8) !important;
-    border-radius: 16px;
-    color: #b33249;
-    background: linear-gradient(135deg, rgba(255,235,240,.86), rgba(255,247,249,.7)) !important;
-    box-shadow: 0 8px 20px rgba(178,50,73,.06);
-    font-weight: 750;
-}
-.homework-card .alert.alert-danger i { font-size: 19px; }
-
-/* Premium glass buttons with tactile response */
-.container.py-4 > a.btn,
-.homework-card .btn {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 9px;
-    min-height: 46px;
-    padding: 11px 18px;
-    border: 1px solid rgba(255,255,255,.68) !important;
-    border-radius: 15px !important;
-    font-size: 13px;
-    font-weight: 800;
-    letter-spacing: .005em;
-    text-decoration: none;
-    overflow: hidden;
-    isolation: isolate;
-    transition: transform .16s ease, box-shadow .2s ease, filter .2s ease;
-    -webkit-tap-highlight-color: transparent;
-}
-.container.py-4 > a.btn-secondary,
-.homework-card .btn-secondary {
-    color: #455575 !important;
-    background: rgba(255,255,255,.64) !important;
-    box-shadow: 6px 6px 14px rgba(65,82,124,.10), -5px -5px 13px rgba(255,255,255,.8);
-}
-.homework-card .btn-primary {
-    color: #fff !important;
-    background: linear-gradient(135deg, #3979f6, #6955e8) !important;
-    box-shadow: 0 10px 22px rgba(68,101,224,.25), inset 0 1px 0 rgba(255,255,255,.28);
-}
-.homework-card .btn-success {
-    color: #fff !important;
-    background: linear-gradient(135deg, #12a879, #087c69) !important;
-    box-shadow: 0 10px 22px rgba(14,150,111,.22), inset 0 1px 0 rgba(255,255,255,.28);
-}
-.container.py-4 > a.btn:active,
-.homework-card .btn:active,
-.download-cancel:active {
-    transform: scale(.965);
-    filter: brightness(.97);
-}
-.container.py-4 > a.btn:hover,
-.homework-card .btn:hover {
-    filter: brightness(1.035);
-}
-.homework-card .btn-primary:hover { box-shadow: 0 13px 27px rgba(68,101,224,.31); }
-.homework-card .btn-success:hover { box-shadow: 0 13px 27px rgba(14,150,111,.29); }
-
-/* Make both glass dialogs blend with the page without changing their logic */
-.download-glass {
-    border-color: rgba(255,255,255,.3);
-    background:
-        radial-gradient(circle at 15% 0%, rgba(95,143,255,.19), transparent 38%),
-        radial-gradient(circle at 100% 95%, rgba(174,123,255,.15), transparent 42%),
-        linear-gradient(145deg, rgba(30,43,76,.94), rgba(12,20,40,.96));
-    -webkit-backdrop-filter: blur(28px) saturate(150%);
-    backdrop-filter: blur(28px) saturate(150%);
-}
-.download-cancel {
-    position: relative;
-    overflow: hidden;
-    isolation: isolate;
-    font-weight: 800;
-    -webkit-tap-highlight-color: transparent;
-}
-.download-already-overlay .download-glass {
-    border-color: rgba(105,162,255,.55);
-}
-
-/* Ripple created on pointer/touch down */
-.glass-touch-target { position: relative; overflow: hidden; isolation: isolate; }
-.touch-ripple {
-    position: absolute;
-    z-index: 0;
-    display: block;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    pointer-events: none;
-    background: rgba(255,255,255,.52);
-    transform: scale(0);
-    animation: pjmcTouchRipple .58s ease-out forwards;
-}
-@keyframes pjmcTouchRipple {
-    to { transform: scale(16); opacity: 0; }
-}
-@-webkit-keyframes pjmcTouchRipple {
-    to { -webkit-transform: scale(16); transform: scale(16); opacity: 0; }
-}
-@keyframes pjmcPageEnter {
-    from { opacity: 0; transform: translateY(8px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-@-webkit-keyframes pjmcPageEnter {
-    from { opacity: 0; -webkit-transform: translateY(8px); transform: translateY(8px); }
-    to { opacity: 1; -webkit-transform: translateY(0); transform: translateY(0); }
-}
-
-@media (max-width: 576px) {
-    .container.py-4 { width: 100%; padding: 16px 12px 30px !important; }
-    .homework-card { border-radius: 23px !important; }
-    .homework-card .card-body { padding: 20px !important; }
-    .homework-card h2 { font-size: 1.45rem; }
-    .homework-card .btn { min-height: 45px; padding: 10px 13px; }
-    .homework-description { border-radius: 17px !important; }
-    .download-glass { padding: 22px; }
-}
-@media (prefers-reduced-motion: reduce) {
-    .container.py-4, .homework-card, .container.py-4 > a.btn,
-    .homework-card .btn, .touch-ripple {
-        animation: none !important;
-        transition: none !important;
-    }
-}
-
+body {margin:0;background:var(--hv-bg);color:var(--hv-text);font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;-webkit-tap-highlight-color:transparent;}
+#pjmcHomeworkView {min-height:100vh;padding-bottom:calc(110px + env(safe-area-inset-bottom,0px));}
+#pjmcHomeworkView *, .download-overlay * {box-sizing:border-box;}
+.hv-header {position:sticky;top:0;z-index:90;background:rgba(237,241,247,.95);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid white;}
+.hv-header-inner {max-width:920px;margin:auto;padding:14px 20px;display:flex;align-items:center;gap:13px;}
+.hv-header-info {flex:1;min-width:0;overflow-wrap:anywhere;}
+.hv-header-info h1 {font-size:22px;font-weight:800;margin:0;}
+.hv-header-info p {margin:4px 0 0;font-size:12px;color:var(--hv-muted);}
+.hv-back,.hv-header-icon {width:44px;height:44px;flex-shrink:0;display:grid;place-items:center;border-radius:15px;border:1px solid #fff;background:#f4f7fc;color:var(--hv-dark);box-shadow:var(--hv-shadow);text-decoration:none;}
+.hv-container {max-width:920px;margin:auto;padding:24px 20px;}
+.homework-card {padding:23px;border:1px solid #fff;border-radius:26px;background:linear-gradient(145deg,#fafcff,#edf2f8);box-shadow:var(--hv-shadow);}
+.hv-title-row {display:flex;align-items:center;gap:15px;}
+.hv-date {width:63px;min-height:73px;flex-shrink:0;border:1px solid #fff;border-top:5px solid var(--hv-accent);border-radius:13px;background:linear-gradient(145deg,#fff,var(--hv-tint));display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 4px;box-shadow:4px 4px 10px #d4deed,-3px -3px 8px #fff;color:var(--hv-dark);}
+.hv-date strong {font-size:26px;line-height:1.1;font-weight:800;}
+.hv-date span {font-size:10px;font-weight:700;text-transform:uppercase;}
+.hv-date small {font-size:9px;color:var(--hv-muted);}
+.hv-title-info {flex:1;min-width:0;}
+.hv-title-info h2 {font-size:clamp(19px,4.5vw,28px);font-weight:800;line-height:1.4;margin:0;overflow-wrap:anywhere;}
+.hv-subject {font-size:12px;color:var(--hv-dark);margin-top:6px;overflow-wrap:anywhere;}
+.hv-due {display:flex;align-items:center;gap:8px;color:#866a35;font-size:12px;margin:18px 0 0;}
+.hv-due i {display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#f4ebd9;}
+.homework-description {position:relative;margin:20px 0;padding:18px 16px 20px 30px;border:1px solid #e5ddcc;border-radius:14px;background:linear-gradient(90deg,#f0eadb,#fffdf5 12%,#fcfaf2);box-shadow:inset 3px 0 8px #67532c0b,0 4px 10px #34445d09;overflow:hidden;}
+.homework-description:before {content:"";position:absolute;left:19px;top:0;bottom:0;width:1px;background:#d99ba2;pointer-events:none;}
+.hv-brand {text-align:center;padding:3px 0 13px;}
+.hv-brand strong {display:block;font:bold italic 21px Georgia,serif;color:#34445d;}
+.hv-brand small {display:block;font-size:8px;font-weight:700;letter-spacing:2px;color:#8b7447;margin-top:5px;}
+.hv-brand:after {content:"";display:block;width:90px;height:1px;margin:12px auto 0;background:linear-gradient(90deg,transparent,#b69c65,transparent);}
+.hv-description-text {font-size:15px;line-height:30px;white-space:pre-wrap;overflow-wrap:anywhere;color:#354965;background:repeating-linear-gradient(180deg,transparent 0,transparent 29px,#c6d5e88c 29px,#c6d5e88c 30px);min-height:60px;}
+.hv-description-text.is-empty {font-size:13px;color:var(--hv-muted);}
+.hv-paper-footer {font:700 9px Georgia,serif;color:#8b7447;text-align:center;letter-spacing:3px;padding-top:16px;}
+.hv-attachment {display:flex;align-items:center;gap:13px;padding:13px;margin-bottom:13px;border-radius:16px;background:#e9eef6;border:1px solid #fff;box-shadow:var(--hv-inset);}
+.hv-attachment svg {width:47px;height:58px;flex-shrink:0;filter:drop-shadow(2px 3px 3px #2c405322);}
+.hv-attachment-info {flex:1;min-width:0;}
+.hv-attachment-info strong {display:block;font-size:14px;}
+.hv-attachment-info span {display:block;font-size:12px;color:var(--hv-muted);overflow-wrap:anywhere;margin-top:4px;}
+.hv-download,.download-cancel {position:relative;width:100%;min-height:46px;border-radius:14px;border:1px solid #fff;padding:12px 15px;font-size:14px;font-weight:750;cursor:pointer;overflow:hidden;transition:transform .18s,filter .18s;touch-action:manipulation;}
+.hv-download {color:#fff;background:linear-gradient(135deg,var(--hv-accent),var(--hv-dark));box-shadow:0 6px 15px #293f682f,inset 0 1px 0 #ffffff55;}
+.hv-download i,.download-cancel i {margin-right:6px;}
+.hv-download:active,.download-cancel:active,.hv-back:active {transform:scale(.97);}
+.hv-no-pdf {font-size:12px;color:var(--hv-muted);display:flex;align-items:center;gap:8px;}
+.download-overlay {position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(175,190,211,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);}
+.download-overlay.active {display:flex;animation:hvFade .2s ease both;}
+.download-glass {width:100%;max-width:385px;max-height:92vh;max-height:92dvh;overflow-y:auto;padding:25px 22px 20px;border-radius:28px;border:1px solid #fff;background:linear-gradient(145deg,#fafcff,#e8eef7);box-shadow:15px 20px 45px #52678344,-7px -7px 20px #ffffff88;color:var(--hv-text);text-align:center;}
+.download-overlay.active .download-glass {animation:hvDialog .26s cubic-bezier(.2,.75,.25,1) both;}
+.download-already-overlay {z-index:100001;}
+.download-progress-track {position:relative;width:132px;height:132px;margin:0 auto 18px;display:grid;place-items:center;}
+.download-progress-track svg {position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);}
+.download-ring-track,.download-ring-value {fill:none;stroke-width:7;}
+.download-ring-track {stroke:#dbe3ef;}
+.download-ring-value {stroke:var(--hv-accent);stroke-linecap:round;stroke-dasharray:0 100;transition:stroke-dasharray .18s linear;}
+.download-progress-fill {position:absolute;width:0;height:0;visibility:hidden;}
+.download-ring-center {width:103px;height:103px;border-radius:50%;background:linear-gradient(145deg,#fff,#e7edf6);box-shadow:4px 4px 10px #ccd7e6,-4px -4px 10px #fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid white;}
+.download-icon {color:var(--hv-dark);font-size:25px;}
+.download-percent {font-size:25px;font-weight:800;color:var(--hv-dark);line-height:1.1;}
+.download-overlay.indeterminate .download-ring-value {stroke-dasharray:28 100!important;}
+.download-overlay.indeterminate .download-progress-track svg {animation:hvSpin 1.4s linear infinite;}
+.download-overlay:not(.active) .download-progress-track svg {animation-play-state:paused;}
+.download-glass h4 {font-size:20px;font-weight:800;margin:0 0 8px;}
+.download-file-name {overflow-wrap:anywhere;color:var(--hv-muted);font-size:13px;margin:0 0 10px;}
+.download-status {display:block;color:var(--hv-dark);font-size:12px;overflow-wrap:anywhere;}
+.download-stats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-top:17px;text-align:left;}
+.download-stat {min-width:0;padding:12px;border:1px solid #fff;border-radius:14px;background:#e9eef6;box-shadow:var(--hv-inset);}
+.download-stat small {display:block;color:var(--hv-muted);font-size:10px;margin-bottom:6px;}
+.download-stat strong {display:block;font-size:12px;color:var(--hv-text);overflow-wrap:anywhere;}
+.download-cancel {margin-top:19px;color:var(--hv-dark);background:linear-gradient(145deg,#f9fbff,#e2eaf6);box-shadow:4px 4px 10px #d3ddeb,-4px -4px 10px #fff;}
+.download-cancel:disabled {opacity:.5;cursor:not-allowed;}
+.download-note {margin:12px 0 0;font-size:11px;color:var(--hv-muted);}
+.download-button-processing {opacity:.9;}
+.download-button-processing .fa-spinner {animation:hvIconSpin 1s linear infinite;}
+@keyframes hvIconSpin {to{transform:rotate(360deg);}}
+.download-already-overlay .download-icon {width:68px;height:68px;margin:0 auto 17px;display:grid;place-items:center;border-radius:22px;background:#e6edf8;box-shadow:var(--hv-inset);font-size:29px;}
+.download-already-copy {font-size:13px;line-height:1.7;color:var(--hv-text);margin:0;}
+.download-already-tip {padding:12px;margin-top:14px;background:#e9eef7;border:1px solid #fff;border-radius:13px;color:var(--hv-dark);font-size:12px;line-height:1.65;}
+@keyframes hvSpin {to{transform:rotate(270deg);}}
+@keyframes hvFade {from{opacity:0;}to{opacity:1;}}
+@keyframes hvDialog {from{opacity:0;transform:translateY(9px) scale(.96);}to{opacity:1;transform:translateY(0) scale(1);}}
+@media(max-width:650px){.hv-header-inner{padding:12px 14px;gap:11px;}.hv-header-info h1{font-size:19px;}.hv-container{padding:18px 12px;}.homework-card{padding:15px;border-radius:22px;}.hv-date{width:53px;min-height:66px;}.hv-date strong{font-size:23px;}.homework-description{padding:15px 10px 17px 24px;}.homework-description:before{left:14px;}.hv-description-text{font-size:14px;}.download-glass{padding:21px 17px 18px;}.download-progress-track{width:120px;height:120px;}.download-ring-center{width:93px;height:93px;}}
+#pjmcHomeworkView a:focus-visible,#pjmcHomeworkView button:focus-visible,.download-cancel:focus-visible {outline:2px solid var(--hv-accent);outline-offset:3px;}
+@media(prefers-reduced-motion:reduce){#pjmcHomeworkView *,.download-overlay,.download-overlay *{animation:none!important;transition:none!important;}}
 </style>
-
-<style id="pjmc-dashboard-water-wave-style">
-/* Paani ~90% tak bharta hai. Upar ~10% khali rehta hai jisme tez lehar
-   chalti rehti hai aur lehar ki chotti (crest) 100% ko chhuti hai. */
-.pjmc-wave-target{
-    position:relative;
-    isolation:isolate;
-    overflow:hidden;
-    touch-action:manipulation;
-    -webkit-tap-highlight-color:transparent;
-}
-.pjmc-wave-target::before,
-.pjmc-wave-target::after{
-    content:"";
-    position:absolute;
-    left:0;
-    top:100%;
-    width:200%;
-    height:200%;
-    pointer-events:none;
-    background-repeat:repeat-x,no-repeat;
-    background-size:25% 6%,100% 95%;
-    background-position:0 0,0 100%;
-    transition:top .45s cubic-bezier(.22,.75,.28,1);
-    will-change:top,transform;
-}
-/* peeche wali lehar (halki, ulti disha) */
-.pjmc-wave-target::before{
-    z-index:-2;
-    opacity:.6;
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7 C12.5 14 37.5 14 50 7 S87.5 0 100 7 V14 H0 Z' fill='%2366e6ff'/%3E%3C/svg%3E"),linear-gradient(180deg,#66e6ff 0%,#2fa8ff 100%);
-}
-/* aage wali lehar (gehri) */
-.pjmc-wave-target::after{
-    z-index:-1;
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7 C12.5 0 37.5 0 50 7 S87.5 14 100 7 V14 H0 Z' fill='%2300d7ff'/%3E%3C/svg%3E"),linear-gradient(180deg,#00d7ff 0%,#168cff 45%,#006cff 100%);
-}
-.pjmc-wave-target.pjmc-wave-active::before{
-    top:1%;
-    animation:pjmcWaveBack .75s linear infinite;
-}
-.pjmc-wave-target.pjmc-wave-active::after{
-    top:-1%;
-    animation:pjmcWaveFront .95s linear infinite;
-}
-.pjmc-wave-target.pjmc-wave-active.pjmc-wave-active.pjmc-wave-active.pjmc-wave-active,
-.pjmc-wave-target.pjmc-wave-active.pjmc-wave-active.pjmc-wave-active.pjmc-wave-active i{
-    color:#fff!important;
-}
-/* translateX(-50%) = ek poora cycle, isliye loop bina jhatke chalta hai.
-   Y me halka uchhal lehar ko upar-neeche karta hai. */
-@keyframes pjmcWaveFront{
-    0%{transform:translate(0,0)}
-    50%{transform:translate(-25%,-1.5%)}
-    100%{transform:translate(-50%,0)}
-}
-@keyframes pjmcWaveBack{
-    0%{transform:translate(-50%,0)}
-    50%{transform:translate(-25%,1.5%)}
-    100%{transform:translate(0,0)}
-}
-@media(prefers-reduced-motion:reduce){
-    .pjmc-wave-target::before,
-    .pjmc-wave-target::after{
-        transition:none;
-        animation:none!important;
-    }
-}
-</style>
-
 </head>
-
 <body>
-
-<div class="container py-4">
-
-    <!-- BACK BUTTON -->
-
-    <a
-        href="javascript:history.back()"
-        class="btn btn-secondary mb-4"
-    >
-        <i class="fa-solid fa-arrow-left"></i>
-        Back
-    </a>
-
-    <!-- HOMEWORK CARD -->
-
-    <div class="card homework-card">
-
-        <div class="card-body p-4">
-
-            <h2 class="fw-bold mb-3">
-                <?= $title ?>
-            </h2>
-
-            <hr>
-
-            <!-- HOMEWORK INFO -->
-
-            <div class="mb-3 d-flex gap-2 flex-wrap">
-
-                <span class="badge bg-primary">
-                    <?= $subject ?>
-                </span>
-
-                <span class="badge bg-success">
-                    Class <?= $class ?>
-                </span>
-
-                <?php if ($dueDate !== ''): ?>
-
-                    <span class="badge bg-warning text-dark">
-                        Last Date: <?= htmlspecialchars($dueDate, ENT_QUOTES, 'UTF-8') ?>
-                    </span>
-
-                <?php endif; ?>
-
-            </div>
-
-            <!-- DESCRIPTION -->
-
-            <div class="alert alert-light border homework-description">
-
-                <h5>
-                    <i class="fa-solid fa-file-lines text-primary"></i>
-                    Homework
-                </h5>
-
-                <hr>
-
-                <?php if ($description !== ''): ?>
-
-                    <?= nl2br(htmlspecialchars($description, ENT_QUOTES, 'UTF-8')) ?>
-
-                <?php else: ?>
-
-                    <span class="text-muted">
-                        No Description Available.
-                    </span>
-
-                <?php endif; ?>
-
-            </div>
-
-            <!-- PDF SECTION -->
-
-            <?php if ($hasPdf): ?>
-
-                <div class="alert alert-danger">
-
-                    <i class="fa-solid fa-file-pdf"></i>
-                    Homework PDF Available
-
-                </div>
-
-                <div class="d-flex gap-2 flex-wrap">
-
-                    <!-- VIEW PDF -->
-
-                
-
-                    <!-- DOWNLOAD PDF -->
-
-                    <button
-                        type="button"
-                        id="downloadPdfBtn"
-                        class="btn btn-success"
-                        data-download-url="<?= htmlspecialchars($downloadUrl, ENT_QUOTES, 'UTF-8') ?>"
-                        data-file-name="<?= htmlspecialchars($pdfFile, ENT_QUOTES, 'UTF-8') ?>"
-                        data-lock-key="student-<?= (int)$studentId ?>-homework-<?= (int)$homework['id'] ?>"
-                        aria-busy="false"
-                    >
-                        <i class="fa-solid fa-download"></i>
-                        Download PDF
-                    </button>
-
-                </div>
-
+<main id="pjmcHomeworkView">
+<header class="hv-header">
+    <div class="hv-header-inner">
+        <a href="<?= htmlspecialchars($backUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" class="hv-back" id="hvBack" aria-label="Back"><i class="fa-solid fa-arrow-left"></i></a>
+        <div class="hv-header-info"><h1>Homework</h1><p><?= $subject ?></p></div>
+        <div class="hv-header-icon" aria-hidden="true"><i class="fa-solid fa-book-open"></i></div>
+    </div>
+</header>
+<div class="hv-container">
+    <article class="homework-card">
+        <div class="hv-title-row">
+            <?php if ($createdTs !== false): ?>
+                <time class="hv-date" datetime="<?= date('Y-m-d',$createdTs) ?>"><strong><?= date('d',$createdTs) ?></strong><span><?= date('M',$createdTs) ?></span><small><?= date('Y',$createdTs) ?></small></time>
             <?php else: ?>
-
-                <div class="alert alert-warning">
-                    <i class="fa-solid fa-circle-exclamation"></i>
-                    No PDF is available for this homework.
-                </div>
-
+                <div class="hv-date" aria-hidden="true"><i class="fa-solid fa-book-open"></i></div>
             <?php endif; ?>
-
-      
-
+            <div class="hv-title-info"><h2><?= $title ?></h2></div>
         </div>
-
-    </div>
-
+        <?php if ($dueDate !== ''): ?>
+            <div class="hv-due"><i class="fa-regular fa-calendar"></i><span>Last Date: <strong><?= htmlspecialchars($dueDate, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></strong></span></div>
+        <?php endif; ?>
+        <section class="homework-description" aria-label="Homework description">
+            <div class="hv-brand" translate="no"><strong>Pawan Jha</strong><small>MATHEMATICS Classes</small></div>
+            <?php if ($description !== ''): ?>
+                <div class="hv-description-text"><?= htmlspecialchars($description, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></div>
+            <?php else: ?>
+                <div class="hv-description-text is-empty">No Description Available.</div>
+            <?php endif; ?>
+            <div class="hv-paper-footer" translate="no">PJMC</div>
+        </section>
+        <?php if ($hasPdf): ?>
+            <div class="hv-attachment">
+                <svg viewBox="0 0 60 74" aria-hidden="true"><path d="M8 3 H38 L53 18 V66 Q53 71 48 71 H8 Q4 71 4 66 V8 Q4 3 8 3Z" fill="#fff" stroke="#c4cfdf"/><path d="M38 3 V18 H53" fill="#cbd5e3"/><path d="M13 25 H38 M13 32 H43 M13 39 H34" stroke="#b1bfd2" stroke-width="2" stroke-linecap="round"/><rect x="8" y="45" width="48" height="20" rx="4" fill="#d44955"/><text x="32" y="59" font-size="12" font-weight="bold" text-anchor="middle" fill="#fff">PDF</text></svg>
+                <div class="hv-attachment-info"><strong>Homework PDF</strong><span><?= htmlspecialchars($pdfFile, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?></span></div>
+            </div>
+            <button type="button" id="downloadPdfBtn" class="hv-download" data-download-url="<?= htmlspecialchars($downloadUrl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" data-file-name="<?= htmlspecialchars($pdfFile, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>" data-lock-key="student-<?= (int)$studentId ?>-homework-<?= (int)$homework['id'] ?>" aria-busy="false"><i class="fa-solid fa-download"></i> Download PDF</button>
+        <?php else: ?>
+            <div class="hv-no-pdf"><i class="fa-regular fa-file-lines"></i> No PDF is available for this homework.</div>
+        <?php endif; ?>
+    </article>
 </div>
-
-<!-- =========================================
-     PREMIUM GLASS DOWNLOAD POPUP
-========================================= -->
-
-<div
-    class="download-overlay"
-    id="downloadOverlay"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="downloadTitle"
-    aria-hidden="true"
->
-
+</main>
+<div class="download-overlay" id="downloadOverlay" role="dialog" aria-modal="true" aria-labelledby="downloadTitle" aria-hidden="true">
     <div class="download-glass">
-
-        <div class="download-icon" id="downloadIcon">
-            <i class="fa-solid fa-cloud-arrow-down"></i>
+        <div class="download-progress-track" id="downloadProgressTrack" role="progressbar" aria-label="PDF download progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="download-ring-track" cx="60" cy="60" r="54"/><circle class="download-ring-value" id="downloadRing" cx="60" cy="60" r="54" pathLength="100"/></svg>
+            <div class="download-ring-center"><div class="download-icon" id="downloadIcon"><i class="fa-solid fa-cloud-arrow-down"></i></div><strong class="download-percent" id="downloadPercent">0%</strong></div>
+            <div class="download-progress-fill" id="downloadProgressFill" aria-hidden="true"></div>
         </div>
-
-        <h4
-            class="text-center fw-bold mb-2"
-            id="downloadTitle"
-        >
-            Downloading PDF
-        </h4>
-
-        <p
-            class="text-center download-file-name mb-3"
-            id="downloadFileName"
-        >
-            Preparing your file...
-        </p>
-
-        <!-- PROGRESS BAR -->
-
-        <div
-            class="download-progress-track"
-            role="progressbar"
-            aria-label="PDF download progress"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            aria-valuenow="0"
-            id="downloadProgressTrack"
-        >
-
-            <div
-                class="download-progress-fill"
-                id="downloadProgressFill"
-            ></div>
-
-        </div>
-
-        <div class="d-flex justify-content-between align-items-center gap-2">
-
-            <strong
-                class="download-percent"
-                id="downloadPercent"
-            >
-                0%
-            </strong>
-
-            <span
-                class="download-status"
-                id="downloadStatus"
-                aria-live="polite"
-            >
-                Connecting...
-            </span>
-
-        </div>
-
-        <!-- DOWNLOAD STATISTICS -->
-
+        <h4 id="downloadTitle">Downloading PDF</h4>
+        <p class="download-file-name" id="downloadFileName">Preparing your file...</p>
+        <span class="download-status" id="downloadStatus" aria-live="polite">Connecting...</span>
         <div class="download-stats">
-
-            <div class="download-stat">
-
-                <small>
-                    <i class="fa-solid fa-file-arrow-down"></i>
-                    Downloaded
-                </small>
-
-                <strong id="downloadSize">
-                    0 B / --
-                </strong>
-
-            </div>
-
-            <div class="download-stat">
-
-                <small>
-                    <i class="fa-solid fa-gauge-high"></i>
-                    Internet Speed
-                </small>
-
-                <strong id="downloadSpeed">
-                    0 KB/s
-                </strong>
-
-            </div>
-
-            <div class="download-stat">
-
-                <small>
-                    <i class="fa-regular fa-clock"></i>
-                    Time Remaining
-                </small>
-
-                <strong id="downloadEta">
-                    Calculating...
-                </strong>
-
-            </div>
-
-            <div class="download-stat">
-
-                <small>
-                    <i class="fa-solid fa-file-pdf"></i>
-                    File Type
-                </small>
-
-                <strong>
-                    PDF Document
-                </strong>
-
-            </div>
-
+            <div class="download-stat"><small><i class="fa-solid fa-file-arrow-down"></i> Downloaded</small><strong id="downloadSize">0 B / --</strong></div>
+            <div class="download-stat"><small><i class="fa-solid fa-gauge-high"></i> Internet Speed</small><strong id="downloadSpeed">0 KB/s</strong></div>
+            <div class="download-stat"><small><i class="fa-regular fa-clock"></i> Time Remaining</small><strong id="downloadEta">Calculating...</strong></div>
+            <div class="download-stat"><small><i class="fa-solid fa-file-pdf"></i> File Type</small><strong>PDF Document</strong></div>
         </div>
-
-        <button
-            type="button"
-            class="download-cancel"
-            id="downloadCancel"
-        >
-            <i class="fa-solid fa-xmark"></i>
-            Cancel Download
-        </button>
-
-        <p class="download-note">
-            Please keep this page open until your download is ready.
-        </p>
-
+        <button type="button" class="download-cancel" id="downloadCancel"><i class="fa-solid fa-xmark"></i> Cancel Download</button>
+        <p class="download-note">Please keep this page open until your download is ready.</p>
     </div>
-
 </div>
-
-<!-- =========================================
-     DUPLICATE DOWNLOAD LOCK NOTICE
-========================================= -->
-<div
-    class="download-overlay download-already-overlay"
-    id="downloadAlreadyOverlay"
-    role="alertdialog"
-    aria-modal="true"
-    aria-labelledby="downloadAlreadyTitle"
-    aria-hidden="true"
->
+<div class="download-overlay download-already-overlay" id="downloadAlreadyOverlay" role="alertdialog" aria-modal="true" aria-labelledby="downloadAlreadyTitle" aria-hidden="true">
     <div class="download-glass">
-        <div class="download-icon">
-            <i class="fa-solid fa-circle-info"></i>
-        </div>
-
-        <h4 class="text-center fw-bold mb-3" id="downloadAlreadyTitle">
-            PDF Already In Progress
-        </h4>
-
-        <p class="download-already-copy">
-            यह PDF पहले से प्रोसेस में है। डाउनलोड दुबारा शुरू करने के लिए 5 मिनट प्रतीक्षा करें।
-        </p>
-
-        <div class="download-already-tip">
-            <i class="fa-solid fa-circle-down"></i>
-            🧿ऊपर नीले गोले को क्लिक करके Downloaded PDFs आइकन को खोलें और <strong>Download PDF</strong> की स्थिति देखकर चेक करें।
-        </div>
-
-        <button type="button" class="download-cancel" id="downloadAlreadyClose">
-            <i class="fa-solid fa-check"></i> ठीक है😊
-        </button>
+        <div class="download-icon"><i class="fa-solid fa-circle-info"></i></div>
+        <h4 id="downloadAlreadyTitle">PDF Already In Progress</h4>
+        <p class="download-already-copy">यह PDF पहले से प्रोसेस में है। दोबारा डाउनलोड शुरू करने से पहले उसकी स्थिति देखें।</p>
+        <div class="download-already-tip"><i class="fa-solid fa-circle-down"></i> ऊपर नीले गोले से Downloaded PDFs खोलकर डाउनलोड की स्थिति देखें। जरूरत पड़ने पर 5 मिनट बाद दोबारा प्रयास करें।</div>
+        <button type="button" class="download-cancel" id="downloadAlreadyClose"><i class="fa-solid fa-check"></i> ठीक है</button>
     </div>
 </div>
-
-<!-- BOOTSTRAP JS -->
-
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-<!-- =========================================
-     DOWNLOAD MANAGER
-========================================= -->
-
 <script>
-
+document.getElementById('hvBack').addEventListener('click',function(e){
+    if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
+    try {const previous=new URL(document.referrer);if(previous.origin===location.origin && previous.pathname===new URL(this.href).pathname && previous.searchParams.get('subject')===new URL(this.href).searchParams.get('subject')){e.preventDefault();history.back();}}catch(error){}
+});
+</script>
+<script>
 (() => {
-
     'use strict';
-
     const button = document.getElementById('downloadPdfBtn');
     const overlay = document.getElementById('downloadOverlay');
-
     if (!button || !overlay) {
         return;
     }
-
     const $ = id => document.getElementById(id);
-
     let controller = null;
     let running = false;
     let completed = false;
@@ -1306,8 +345,6 @@ body::after {
     let nativeLastBytes = null;
     let nativeLastSampleAt = 0;
     let nativeSpeed = 0;
-
-    // A per-student/per-homework lock prevents repeated taps from queuing duplicate downloads.
     const downloadLockStorageKey = 'pjmc:homework-download-lock:' +
         (button.dataset.lockKey || button.dataset.downloadUrl || 'homework');
     const DOWNLOAD_LOCK_TTL_MS = 5 * 60 * 1000; // fallback expiry if the app closes before status can be read
@@ -1316,33 +353,27 @@ body::after {
     const alreadyCloseButton = document.getElementById('downloadAlreadyClose');
     let inMemoryLockExpiresAt = 0;
     let lastLockRefreshAt = 0;
-
+    let nativeReuseChecking = false;
     function readDownloadLock() {
         let stored = null;
         try {
             const raw = window.localStorage.getItem(downloadLockStorageKey);
             if (raw) stored = JSON.parse(raw);
         } catch (e) {
-            // In-memory fallback keeps the lock effective if storage is unavailable.
         }
-
         if (stored && Number(stored.expiresAt) > Date.now()) {
             inMemoryLockExpiresAt = Number(stored.expiresAt);
             return stored;
         }
-
         if (stored) {
             try { window.localStorage.removeItem(downloadLockStorageKey); } catch (e) {}
         }
-
         if (inMemoryLockExpiresAt > Date.now()) {
             return { expiresAt: inMemoryLockExpiresAt, status: 'in-progress' };
         }
-
         inMemoryLockExpiresAt = 0;
         return null;
     }
-
     function writeDownloadLock(status) {
         const lock = {
             status: String(status || 'in-progress'),
@@ -1353,40 +384,32 @@ body::after {
         lastLockRefreshAt = Date.now();
         try { window.localStorage.setItem(downloadLockStorageKey, JSON.stringify(lock)); } catch (e) {}
     }
-
     function refreshDownloadLock(status) {
-        // Refresh at most every 15 seconds while Android confirms active download status.
         if (Date.now() - lastLockRefreshAt >= 15000) {
             writeDownloadLock(status || 'in-progress');
         }
     }
-
     function restoreDownloadButton() {
         button.classList.remove('download-button-processing');
         button.setAttribute('aria-busy', 'false');
         button.innerHTML = originalDownloadButtonHtml;
     }
-
     function markDownloadButtonProcessing() {
         button.classList.add('download-button-processing');
         button.setAttribute('aria-busy', 'true');
         button.innerHTML = '<i class="fa-solid fa-spinner"></i> PDF Processing…';
-        // Intentionally do not disable the button: a second tap must explain the active lock.
     }
-
     function releaseDownloadLock() {
         inMemoryLockExpiresAt = 0;
         lastLockRefreshAt = 0;
         try { window.localStorage.removeItem(downloadLockStorageKey); } catch (e) {}
         restoreDownloadButton();
     }
-
     function closeAlreadyProcessingPopup() {
         if (!alreadyOverlay) return;
         alreadyOverlay.classList.remove('active');
         alreadyOverlay.setAttribute('aria-hidden', 'true');
     }
-
     function showAlreadyProcessingPopup() {
         if (!alreadyOverlay) {
             window.alert('यह PDF पहले से प्रोसेस में है। ऊपर नीले Download आइकन को खोलकर Download PDF की स्थिति देखें।');
@@ -1396,7 +419,6 @@ body::after {
         alreadyOverlay.setAttribute('aria-hidden', 'false');
         if (alreadyCloseButton) alreadyCloseButton.focus();
     }
-
     if (alreadyCloseButton) {
         alreadyCloseButton.addEventListener('click', closeAlreadyProcessingPopup);
     }
@@ -1405,89 +427,50 @@ body::after {
             if (event.target === alreadyOverlay) closeAlreadyProcessingPopup();
         });
     }
-
-    /*
-    =========================================
-    FORMAT FILE SIZE
-    =========================================
-    */
-
     function formatBytes(bytes) {
-
         if (!Number.isFinite(bytes) || bytes < 0) {
             return '--';
         }
-
         if (bytes < 1024) {
             return bytes + ' B';
         }
-
         const units = ['KB', 'MB', 'GB', 'TB'];
-
         let value = bytes / 1024;
         let index = 0;
-
         while (value >= 1024 && index < units.length - 1) {
             value /= 1024;
             index++;
         }
-
         return value.toFixed(2) + ' ' + units[index];
     }
-
-    /*
-    =========================================
-    FORMAT TIME
-    =========================================
-    */
-
     function formatTime(seconds) {
-
         if (!Number.isFinite(seconds) || seconds < 0) {
             return 'Calculating...';
         }
-
         seconds = Math.ceil(seconds);
-
         if (seconds < 60) {
             return seconds + ' sec';
         }
-
         const minutes = Math.floor(seconds / 60);
         const remaining = seconds % 60;
-
         if (minutes < 60) {
             return minutes + 'm ' + remaining + 's';
         }
-
         const hours = Math.floor(minutes / 60);
-
         return hours + 'h ' +
             (minutes % 60) + 'm';
     }
-
-
-    /*
-    =========================================
-    NATIVE ANDROID DOWNLOAD DETAILS
-    =========================================
-    The Android bridge reads real DownloadManager byte counts/status.
-    Browser downloads continue using the Fetch stream progress below.
-    */
-
     function stopNativeProgressPolling() {
         if (nativePollTimer !== null) {
             window.clearInterval(nativePollTimer);
             nativePollTimer = null;
         }
     }
-
     function startNativeProgressPolling() {
         stopNativeProgressPolling();
         nativeLastBytes = null;
         nativeLastSampleAt = Date.now();
         nativeSpeed = 0;
-
         const poll = () => {
             if (!window.AndroidBridge ||
                 typeof window.AndroidBridge.getHomeworkDownloadProgress !== 'function') {
@@ -1497,7 +480,6 @@ body::after {
                 $('downloadEta').textContent = 'Not available';
                 return;
             }
-
             let p;
             try {
                 p = JSON.parse(window.AndroidBridge.getHomeworkDownloadProgress());
@@ -1505,7 +487,6 @@ body::after {
                 $('downloadStatus').textContent = 'Reading download status…';
                 return;
             }
-
             if (!p || !p.available) {
                 $('downloadStatus').textContent = 'Connecting to Android…';
                 $('downloadSize').textContent = '0 B / --';
@@ -1513,31 +494,26 @@ body::after {
                 $('downloadEta').textContent = 'Waiting for download';
                 $('downloadPercent').textContent = '…';
                 overlay.classList.add('indeterminate');
+                $('downloadProgressTrack').removeAttribute('aria-valuenow');
                 return;
             }
-
             const downloaded = Math.max(0, Number(p.downloaded) || 0);
             const total = Math.max(0, Number(p.total) || 0);
             const now = Date.now();
             const elapsed = Math.max(0.001, (now - nativeLastSampleAt) / 1000);
-
             if (nativeLastBytes !== null && downloaded >= nativeLastBytes) {
                 const instantSpeed = (downloaded - nativeLastBytes) / elapsed;
                 nativeSpeed = nativeSpeed === 0
                     ? instantSpeed
                     : (nativeSpeed * 0.55) + (instantSpeed * 0.45);
             }
-
             nativeLastBytes = downloaded;
             nativeLastSampleAt = now;
-
             $('downloadSize').textContent = formatBytes(downloaded) + ' / ' +
                 (total > 0 ? formatBytes(total) : 'Size unknown');
-
             $('downloadSpeed').textContent = nativeSpeed > 0
                 ? formatBytes(nativeSpeed) + '/s'
                 : (p.status === 'running' ? 'Measuring…' : 'Waiting…');
-
             if (total > 0) {
                 const percent = p.status === 'successful'
                     ? 100
@@ -1552,14 +528,13 @@ body::after {
                         : (total <= downloaded ? 'Finishing…' : 'Calculating…'));
             } else {
                 overlay.classList.add('indeterminate');
+                $('downloadProgressTrack').removeAttribute('aria-valuenow');
                 $('downloadPercent').textContent = '…';
                 $('downloadEta').textContent = 'Calculating…';
             }
-
             if (p.status === 'pending' || p.status === 'running' || p.status === 'paused') {
                 refreshDownloadLock('native-' + p.status);
             }
-
             switch (p.status) {
                 case 'pending':
                     $('downloadStatus').textContent = 'Queued…';
@@ -1605,62 +580,32 @@ body::after {
                     $('downloadStatus').textContent = 'Checking download…';
             }
         };
-
-        poll();
         nativePollTimer = window.setInterval(poll, 700);
+        poll();
     }
-
-    /*
-    =========================================
-    PROGRESS
-    =========================================
-    */
-
     function setProgress(percent) {
-
         percent = Math.max(0, Math.min(100, percent));
-
         $('downloadProgressFill').style.width = percent + '%';
-
+        $('downloadRing').style.strokeDasharray = percent + ' 100';
+        overlay.classList.remove('indeterminate');
         $('downloadPercent').textContent = percent + '%';
-
         $('downloadProgressTrack').setAttribute(
             'aria-valuenow',
             String(percent)
         );
     }
-
-    /*
-    =========================================
-    OPEN / CLOSE POPUP
-    =========================================
-    */
-
     function openPopup() {
-
         overlay.classList.add('active');
-
         overlay.setAttribute('aria-hidden', 'false');
     }
-
     function closePopup() {
-
         overlay.classList.remove('active');
         overlay.classList.remove('native-download-mode');
         overlay.classList.remove('indeterminate');
         stopNativeProgressPolling();
-
         overlay.setAttribute('aria-hidden', 'true');
     }
-
-    /*
-    =========================================
-    RESET UI
-    =========================================
-    */
-
     function resetPopup() {
-
         stopNativeProgressPolling();
         overlay.classList.remove('native-download-mode');
         overlay.classList.remove('indeterminate');
@@ -1668,77 +613,36 @@ body::after {
         nativeLastSampleAt = 0;
         nativeSpeed = 0;
         completed = false;
-
         setProgress(0);
-
         $('downloadSize').textContent = '0 B / --';
-
         $('downloadSpeed').textContent = '0 KB/s';
-
         $('downloadEta').textContent = 'Calculating...';
-
         $('downloadStatus').textContent = 'Connecting...';
-
         $('downloadTitle').textContent = 'Downloading PDF';
-
         $('downloadIcon').innerHTML =
             '<i class="fa-solid fa-cloud-arrow-down"></i>';
-
         $('downloadCancel').innerHTML =
             '<i class="fa-solid fa-xmark"></i> Cancel Download';
-
         $('downloadCancel').disabled = false;
     }
-
-    /*
-    =========================================
-    STATUS ERROR
-    =========================================
-    */
-
     function showError(message) {
-
+        overlay.classList.remove('indeterminate');
         $('downloadTitle').textContent = 'Download Failed';
-
         $('downloadStatus').textContent = 'Please retry';
-
         $('downloadIcon').innerHTML =
             '<i class="fa-solid fa-triangle-exclamation"></i>';
-
         $('downloadEta').textContent = '--';
-
         $('downloadFileName').textContent = message;
-
         $('downloadCancel').innerHTML = 'Close';
-
         console.error('PJMC PDF Download:', message);
     }
-
-    /*
-    =========================================
-    CANCEL / CLOSE
-    =========================================
-    */
-
     $('downloadCancel').addEventListener('click', () => {
-
         if (controller && running) {
-
             controller.abort();
-
             return;
         }
-
         closePopup();
     });
-
-    /*
-    =========================================
-    DOWNLOAD BUTTON
-    =========================================
-    */
-
-    // Restore lock UI after page reload and continue checking native progress when available.
     const startupLock = readDownloadLock();
     if (startupLock) {
         markDownloadButtonProcessing();
@@ -1746,39 +650,132 @@ body::after {
             startNativeProgressPolling();
         }
     }
-
-    button.addEventListener('click', async () => {
-
-        const activeLock = readDownloadLock();
-        if (activeLock) {
-            markDownloadButtonProcessing();
-            showAlreadyProcessingPopup();
-            // If progress was hidden earlier, resume checking before allowing another request.
-            if (window.AndroidBridge && nativePollTimer === null &&
-                typeof window.AndroidBridge.getHomeworkDownloadProgress === 'function') {
-                startNativeProgressPolling();
+    // Only a verified, completed local PDF can bypass the normal download.
+    // MainActivity's origin-bound WebMessagePort fetches fresh server metadata
+    // and checks SHA-256 in the background; no filename-only opening here.
+    function readNativeDownloadState() {
+        try {
+            const bridge = window.AndroidBridge;
+            if (bridge && typeof bridge.getHomeworkDownloadProgress === 'function') {
+                const progress = JSON.parse(bridge.getHomeworkDownloadProgress());
+                if (progress && progress.available === true) return progress;
             }
+        } catch (_) {}
+        return null;
+    }
+    function isNativeDownloadActive(progress) {
+        return !!progress && ['pending', 'running', 'paused'].includes(progress.status);
+    }
+    function isNativeDownloadFinished(progress) {
+        return !!progress && ['successful', 'failed'].includes(progress.status);
+    }
+    function showActiveDownloadNotice() {
+        markDownloadButtonProcessing();
+        showAlreadyProcessingPopup();
+        if (window.AndroidBridge && nativePollTimer === null &&
+            typeof window.AndroidBridge.getHomeworkDownloadProgress === 'function') {
+            startNativeProgressPolling();
+        }
+    }
+    async function findSmartReuseBridge() {
+        // The native port is installed after the page is ready. Older app
+        // versions may not provide it; their original download still works.
+        for (let attempt = 0; attempt < 11; attempt++) {
+            const api = window.PJMCSmartPdfReuse;
+            if (api && typeof api.checkAndOpen === 'function') return api;
+            if (attempt < 10) await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        return null;
+    }
+    function showReuseBlocked() {
+        resetPopup();
+        openPopup();
+        showError('Unable to verify this PDF. Please try again.');
+        $('downloadSpeed').textContent = '—';
+        $('downloadSize').textContent = '—';
+        $('downloadPercent').textContent = '—';
+        $('downloadProgressTrack').removeAttribute('aria-valuenow');
+    }
+    button.addEventListener('click', async () => {
+        // A local file lookup must not be started twice by rapid taps.
+        if (nativeReuseChecking) return;
+        if (running) {
+            showActiveDownloadNotice();
             return;
         }
-
+        if (window.AndroidBridge) {
+            const before = readNativeDownloadState();
+            if (isNativeDownloadActive(before)) {
+                refreshDownloadLock('native-' + before.status);
+                showActiveDownloadNotice();
+                return;
+            }
+            if (isNativeDownloadFinished(before) && readDownloadLock()) {
+                stopNativeProgressPolling();
+                releaseDownloadLock();
+            }
+            // Do not acquire a download lock or open a download popup until
+            // native reuse is resolved. An old, unconfirmed lock may still
+            // allow a verified local PDF to open, but never a duplicate queue.
+            nativeReuseChecking = true;
+            button.setAttribute('aria-busy', 'true');
+            button.classList.add('download-button-processing');
+            button.innerHTML = '<i class="fa-solid fa-spinner"></i> Checking PDF…';
+            let status = 'unavailable';
+            try {
+                const api = await findSmartReuseBridge();
+                if (api) {
+                    const result = await api.checkAndOpen();
+                    status = result && typeof result.status === 'string'
+                        ? result.status : 'blocked';
+                }
+            } catch (_) {
+                // Unknown outcome: never enqueue while the viewer might open.
+                status = 'blocked';
+            } finally {
+                nativeReuseChecking = false;
+                restoreDownloadButton();
+            }
+            if (status === 'opened') {
+                releaseDownloadLock();
+                closeAlreadyProcessingPopup();
+                closePopup();
+                return;
+            }
+            if (status === 'busy') return;
+            if (status !== 'miss' && status !== 'unavailable') {
+                showReuseBlocked();
+                return;
+            }
+            // Recheck native state and the persistent lock after the lookup.
+            const after = readNativeDownloadState();
+            if (isNativeDownloadActive(after)) {
+                refreshDownloadLock('native-' + after.status);
+                showActiveDownloadNotice();
+                return;
+            }
+            if (isNativeDownloadFinished(after) && readDownloadLock()) {
+                stopNativeProgressPolling();
+                releaseDownloadLock();
+            }
+        }
+        if (readDownloadLock()) {
+            showActiveDownloadNotice();
+            return;
+        }
         writeDownloadLock('starting');
         markDownloadButtonProcessing();
-
-        // PJMC Android WebView: show the premium glass popup first, then
-        // pass the URL to WebView's DownloadListener / Android DownloadManager.
-        // The app's existing completion handler remains responsible for opening the PDF.
         if (window.AndroidBridge) {
             const nativeDownloadUrl = button.dataset.downloadUrl;
             const nativeFileName = button.dataset.fileName || 'homework.pdf';
-
             if (!nativeDownloadUrl) {
+                releaseDownloadLock();
                 return;
             }
-
             resetPopup();
             openPopup();
             overlay.classList.add('native-download-mode', 'indeterminate');
-
+            $('downloadProgressTrack').removeAttribute('aria-valuenow');
             $('downloadFileName').textContent = nativeFileName;
             $('downloadTitle').textContent = 'Preparing Secure Download';
             $('downloadPercent').textContent = '…';
@@ -1789,21 +786,13 @@ body::after {
             $('downloadProgressFill').style.width = '42%';
             $('downloadCancel').innerHTML = '<i class="fa-solid fa-eye-slash"></i> Hide Progress';
             $('downloadCancel').disabled = false;
-            // The button remains tappable; any repeat tap is caught by the lock popup.
-
-            // Clear any previous download ID so the popup only shows this new file.
             try {
                 if (typeof window.AndroidBridge.resetHomeworkDownloadProgress === 'function') {
                     window.AndroidBridge.resetHomeworkDownloadProgress();
                 }
             } catch (e) {
-                // Older app builds may not include this optional bridge method.
             }
-
-            // Start live polling; the Android bridge supplies real DownloadManager values.
             startNativeProgressPolling();
-
-            // Let WebView paint the popup before its download listener is invoked.
             window.requestAnimationFrame(() => {
                 window.requestAnimationFrame(() => {
                     window.setTimeout(() => {
@@ -1813,505 +802,196 @@ body::after {
                     }, 850);
                 });
             });
-
             return;
         }
-
         if (running) {
             return;
         }
-
         running = true;
-
         controller = new AbortController();
-
         resetPopup();
-
         openPopup();
-
         const fileName =
             button.dataset.fileName || 'homework.pdf';
-
         const downloadUrl =
             button.dataset.downloadUrl;
-
         $('downloadFileName').textContent = fileName;
-
         let received = 0;
         let total = 0;
-
         try {
-
-            /*
-            =========================================
-            REQUEST PDF
-            =========================================
-            */
-
             const response = await fetch(downloadUrl, {
-
                 method: 'GET',
-
                 credentials: 'same-origin',
-
                 cache: 'no-store',
-
                 signal: controller.signal
-
             });
-
             if (!response.ok) {
-
                 if (response.status === 403) {
                     throw new Error(
                         'Access denied. Please check your student account.'
                     );
                 }
-
                 if (response.status === 404) {
                     throw new Error(
                         'PDF file was not found on the server.'
                     );
                 }
-
                 if (response.status === 401) {
                     throw new Error(
                         'Your session may have expired. Please log in again.'
                     );
                 }
-
                 throw new Error(
                     'Server error: HTTP ' + response.status
                 );
             }
-
-            /*
-            =========================================
-            CHECK RESPONSE TYPE
-            =========================================
-            */
-
             const contentType =
                 response.headers.get('Content-Type') || '';
-
             if (
                 !contentType.toLowerCase().includes('application/pdf')
             ) {
-
                 throw new Error(
                     'The server did not return a PDF. Please log in again if your session expired.'
                 );
             }
-
             if (!response.body) {
-
                 throw new Error(
                     'Streaming is not supported by this browser.'
                 );
             }
-
-            /*
-            =========================================
-            CONTENT LENGTH
-            =========================================
-            */
-
             total = Number(
                 response.headers.get('Content-Length')
             ) || 0;
-
             const reader = response.body.getReader();
-
             const chunks = [];
-
             let lastBytes = 0;
             let lastTime = performance.now();
             let speed = 0;
-
             $('downloadStatus').textContent = 'Downloading...';
-
-            /*
-            =========================================
-            READ DOWNLOAD STREAM
-            =========================================
-            */
-
             while (true) {
-
                 const result = await reader.read();
-
                 if (result.done) {
                     break;
                 }
-
                 chunks.push(result.value);
-
                 received += result.value.byteLength;
-
                 const now = performance.now();
-
                 const elapsed = (now - lastTime) / 1000;
-
-                /*
-                =========================================
-                SPEED CALCULATION
-                =========================================
-                */
-
                 if (elapsed >= 0.25) {
-
                     const instantSpeed =
                         (received - lastBytes) / elapsed;
-
                     speed = speed === 0
                         ? instantSpeed
                         : speed * 0.65 +
                           instantSpeed * 0.35;
-
                     lastBytes = received;
-
                     lastTime = now;
                 }
-
-                /*
-                =========================================
-                PROGRESS PERCENTAGE
-                =========================================
-                */
-
                 if (total > 0) {
-
                     const percent = Math.min(
                         99,
                         Math.floor((received / total) * 100)
                     );
-
                     setProgress(percent);
-
                 } else {
-
                     $('downloadPercent').textContent = '...';
-
-                    $('downloadProgressFill').style.width =
-                        '100%';
-
-                    $('downloadProgressTrack').setAttribute(
-                        'aria-valuenow',
-                        '0'
-                    );
+                    overlay.classList.add('indeterminate');
+                    $('downloadProgressTrack').removeAttribute('aria-valuenow');
                 }
-
-                /*
-                =========================================
-                DOWNLOAD SIZE
-                =========================================
-                */
-
                 $('downloadSize').textContent =
                     formatBytes(received) + ' / ' +
                     (total > 0
                         ? formatBytes(total)
                         : 'Unknown');
-
-                /*
-                =========================================
-                INTERNET SPEED
-                =========================================
-                */
-
                 $('downloadSpeed').textContent =
                     formatBytes(speed) + '/s';
-
-                /*
-                =========================================
-                ESTIMATED TIME
-                =========================================
-                */
-
                 if (total > 0 && speed > 0) {
-
                     const remainingBytes =
                         Math.max(0, total - received);
-
                     $('downloadEta').textContent =
                         formatTime(remainingBytes / speed);
-
                 } else {
-
                     $('downloadEta').textContent =
                         'Calculating...';
                 }
-
             }
-
-            /*
-            =========================================
-            BUILD PDF FILE
-            =========================================
-            */
-
             const blob = new Blob(chunks, {
                 type: 'application/pdf'
             });
-
             if (blob.size === 0) {
-
                 throw new Error(
                     'The downloaded PDF is empty.'
                 );
             }
-
             if (total > 0 && blob.size !== total) {
-
                 throw new Error(
                     'The downloaded file is incomplete. Please try again.'
                 );
             }
-
-            /*
-            =========================================
-            DOWNLOAD COMPLETE
-            =========================================
-            */
-
             setProgress(100);
-
             $('downloadSize').textContent =
                 formatBytes(blob.size) + ' / ' +
                 formatBytes(blob.size);
-
             $('downloadEta').textContent = 'Completed';
-
             $('downloadStatus').textContent =
                 '100% Complete';
-
             $('downloadTitle').textContent =
                 'Download Complete!';
-
             $('downloadIcon').innerHTML =
                 '<i class="fa-solid fa-circle-check"></i>';
-
             completed = true;
-
-            /*
-            =========================================
-            SAVE FILE
-            =========================================
-            */
-
             objectUrl = URL.createObjectURL(blob);
-
             const link = document.createElement('a');
-
             link.href = objectUrl;
-
             link.download = fileName;
-
             link.style.display = 'none';
-
             document.body.appendChild(link);
-
             link.click();
-
             link.remove();
-
             $('downloadCancel').innerHTML =
                 '<i class="fa-solid fa-check"></i> Close';
-
             $('downloadStatus').textContent =
                 'File ready';
-
-            /*
-            =========================================
-            RELEASE MEMORY
-            =========================================
-            */
-
             const urlToRevoke = objectUrl;
-
             objectUrl = null;
-
             setTimeout(() => {
-
                 URL.revokeObjectURL(urlToRevoke);
-
             }, 60000);
-
         } catch (error) {
-
-            /*
-            =========================================
-            CANCELLED
-            =========================================
-            */
-
             if (error.name === 'AbortError') {
-
+                overlay.classList.remove('indeterminate');
                 $('downloadTitle').textContent =
                     'Download Cancelled';
-
                 $('downloadStatus').textContent =
                     'Cancelled';
-
                 $('downloadIcon').innerHTML =
                     '<i class="fa-solid fa-circle-xmark"></i>';
-
                 $('downloadEta').textContent = '--';
-
                 $('downloadCancel').innerHTML = 'Close';
-
             } else {
-
                 showError(error.message);
-
             }
-
         } finally {
-
             running = false;
-
             controller = null;
-
-            // Browser downloads release the lock after success, cancellation or error.
             releaseDownloadLock();
-
         }
-
     });
-
-    /*
-    =========================================
-    ESC KEY CLOSES COMPLETED POPUP
-    =========================================
-    */
-
     document.addEventListener('keydown', event => {
-
         if (event.key === 'Escape' && alreadyOverlay && alreadyOverlay.classList.contains('active')) {
             closeAlreadyProcessingPopup();
             return;
         }
-
         if (
             event.key === 'Escape' &&
             overlay.classList.contains('active') &&
             !running
         ) {
-
             closePopup();
         }
-
     });
-
 })();
 </script>
-
-
-<!-- Premium tactile feedback: visual-only, download handling remains above. -->
-<script>
-(function () {
-    'use strict';
-    document.addEventListener('pointerdown', function (event) {
-        const target = event.target && event.target.closest
-            ? event.target.closest('a.btn, button.btn, .download-cancel')
-            : null;
-        if (!target || target.disabled) return;
-
-        target.classList.add('glass-touch-target');
-        const rect = target.getBoundingClientRect();
-        const ripple = document.createElement('span');
-        ripple.className = 'touch-ripple';
-        const size = Math.max(rect.width, rect.height) / 8;
-        ripple.style.width = size + 'px';
-        ripple.style.height = size + 'px';
-        ripple.style.left = (event.clientX - rect.left - size / 2) + 'px';
-        ripple.style.top = (event.clientY - rect.top - size / 2) + 'px';
-        target.appendChild(ripple);
-        ripple.addEventListener('animationend', function () {
-            ripple.remove();
-        }, { once: true });
-        window.setTimeout(function () {
-            if (ripple.isConnected) ripple.remove();
-        }, 850);
-    }, { passive: true });
-})();
-</script>
-
-<!-- COMMON FIXED BOTTOM NAVIGATION -->
-
-<?php
-require_once __DIR__ . '/../bottom_nav.php';
-?>
-
-<script id="pjmc-dashboard-water-wave-script">
-(function(){
-    'use strict';
-
-    if (window.__PJMC_DASHBOARD_WATER_WAVE__) return;
-    window.__PJMC_DASHBOARD_WATER_WAVE__ = true;
-
-    const selector = [
-        'a.btn',
-        'button.btn',
-        '.download-cancel'
-    ].join(',');
-
-    const controls = Array.from(document.querySelectorAll(selector));
-    const pressedControls = new Set();
-
-    function press(control){
-        if (!control || control.disabled) return;
-        control.classList.add('pjmc-wave-target','pjmc-wave-active');
-        pressedControls.add(control);
-    }
-
-    function release(control){
-        if (!control) return;
-        control.classList.remove('pjmc-wave-active');
-        pressedControls.delete(control);
-    }
-
-    function releaseAll(){
-        pressedControls.forEach(function(control){
-            control.classList.remove('pjmc-wave-active');
-        });
-        pressedControls.clear();
-    }
-
-    controls.forEach(function(control){
-        control.classList.add('pjmc-wave-target');
-
-        control.addEventListener('pointerdown',function(event){
-            if (event.isPrimary === false) return;
-            if (event.pointerType === 'mouse' && event.button !== 0) return;
-            press(control);
-        },{passive:true});
-
-        control.addEventListener('pointerleave',function(event){
-            if (event.pointerType === 'mouse') release(control);
-        });
-
-        control.addEventListener('keydown',function(event){
-            if ((event.key === ' ' || event.key === 'Enter') && !event.repeat){
-                press(control);
-            }
-        });
-
-        control.addEventListener('keyup',function(event){
-            if (event.key === ' ' || event.key === 'Enter') release(control);
-        });
-
-        control.addEventListener('blur',function(){
-            release(control);
-        });
-    });
-
-    /* Release safely even when the pointer is lifted outside the control. */
-    document.addEventListener('pointerup',releaseAll,true);
-    document.addEventListener('pointercancel',releaseAll,true);
-    window.addEventListener('blur',releaseAll);
-})();
-</script>
-
+<?php require_once __DIR__ . '/../bottom_nav.php'; ?>
 </body>
 </html>

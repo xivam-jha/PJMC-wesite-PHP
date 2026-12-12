@@ -1,21 +1,15 @@
+
 <?php
 
-// =========================================================
-// PJMC STUDENT SESSION
-// =========================================================
+// PJMC Student identity and offline verification.
+// No Firebase operation is performed by this endpoint.
+
+ini_set('display_errors', '0');
 
 session_name('PJMC_STUDENT_SESSION');
 
-
-// =========================================================
-// SAME SESSION COOKIE SETTINGS
-// =========================================================
-
 $rememberDays = 30;
-
-$rememberLifetime =
-    60 * 60 * 24 * $rememberDays;
-
+$rememberLifetime = 60 * 60 * 24 * $rememberDays;
 
 session_set_cookie_params([
     'lifetime' => $rememberLifetime,
@@ -28,216 +22,183 @@ session_set_cookie_params([
     'samesite' => 'Lax'
 ]);
 
-
-// =========================================================
-// START SESSION
-// =========================================================
-
-session_start();
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store, no-cache, must-revalidate, private');
+header('Pragma: no-cache');
+header('X-Content-Type-Options: nosniff');
 
 
 // =========================================================
 // JSON RESPONSE
 // =========================================================
 
-header(
-    'Content-Type: application/json; charset=utf-8'
-);
+function pjmcStudentInfoResponse(
+    int $status,
+    array $data
+): void {
+
+    http_response_code($status);
+
+    echo json_encode(
+        $data,
+        JSON_UNESCAPED_UNICODE |
+        JSON_PRETTY_PRINT |
+        JSON_INVALID_UTF8_SUBSTITUTE
+    );
+
+    exit;
+}
 
 
 // =========================================================
-// DATABASE
+// REQUEST VALIDATION
 // =========================================================
 
-require_once("../config.php");
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
+
+    header('Allow: GET');
+
+    pjmcStudentInfoResponse(405, [
+        'success' => false,
+        'code' => 'METHOD_NOT_ALLOWED'
+    ]);
+}
+
+
+// =========================================================
+// START SESSION
+// =========================================================
+
+if (!session_start()) {
+
+    pjmcStudentInfoResponse(503, [
+        'success' => false,
+        'code' => 'SESSION_UNAVAILABLE'
+    ]);
+}
 
 
 // =========================================================
 // STUDENT SESSION CHECK
 // =========================================================
 
-if (
-    empty($_SESSION['student_id'])
-) {
+$studentId = filter_var(
+    $_SESSION['student_id'] ?? null,
+    FILTER_VALIDATE_INT,
+    [
+        'options' => [
+            'min_range' => 1,
+            'max_range' => 2147483647
+        ]
+    ]
+);
 
-    echo json_encode(
-        [
-            "success" => false,
+if ($studentId === false) {
 
-            "message" =>
-                "Student login session नहीं मिली",
-
-            "session_name" =>
-                session_name(),
-
-            "session_id" =>
-                session_id(),
-
-            "debug" => [
-                "student_id" =>
-                    $_SESSION['student_id'] ?? null,
-
-                "student_name" =>
-                    $_SESSION['student_name'] ?? null,
-
-                "admission_no" =>
-                    $_SESSION['admission_no'] ?? null,
-
-                "session_id_value" =>
-                    $_SESSION['session_id'] ?? null
-            ]
-        ],
-        JSON_UNESCAPED_UNICODE |
-        JSON_PRETTY_PRINT
-    );
-
-    exit;
+    pjmcStudentInfoResponse(401, [
+        'success' => false,
+        'code' => 'LOGIN_REQUIRED',
+        'message' => 'Student login session नहीं मिली'
+    ]);
 }
 
 
 // =========================================================
-// STUDENT ID
-// =========================================================
-
-$studentId =
-    (int)$_SESSION['student_id'];
-
-
-// =========================================================
-// GET STUDENT FROM DATABASE
+// DATABASE AND ACCOUNT VERIFICATION
 // =========================================================
 
 try {
+
+    require_once __DIR__ . '/../config.php';
+
+    // Reuse the existing identity query.
+    // No additional Firebase request.
 
     $stmt = $conn->prepare("
         SELECT
             id,
             student_name,
             admission_no,
-            photo
+            photo,
+            status,
+            approval_status
         FROM students
         WHERE id = ?
         LIMIT 1
     ");
 
-    $stmt->execute([
-        $studentId
-    ]);
+    $stmt->execute([$studentId]);
 
-    $student =
-        $stmt->fetch(PDO::FETCH_ASSOC);
+    $student = $stmt->fetch(PDO::FETCH_ASSOC);
 
 
-    if (!$student) {
+    // Same Active + Approved policy as firebase_token.php.
 
-        echo json_encode(
-            [
-                "success" => false,
+    if (
+        !$student ||
 
-                "message" =>
-                    "Student database में नहीं मिला",
+        strtolower(
+            trim((string)($student['status'] ?? ''))
+        ) !== 'active' ||
 
-                "student_id" =>
-                    $studentId
-            ],
-            JSON_UNESCAPED_UNICODE |
-            JSON_PRETTY_PRINT
-        );
+        strtolower(
+            trim((string)($student['approval_status'] ?? ''))
+        ) !== 'approved'
+    ) {
 
-        exit;
+        pjmcStudentInfoResponse(403, [
+            'success' => false,
+            'code' => 'ACCOUNT_REVOKED',
+            'student_id' => (int)$studentId,
+            'message' => 'Student account is not active or approved'
+        ]);
     }
-
 
 } catch (Throwable $e) {
 
-    echo json_encode(
-        [
-            "success" => false,
+    // Never expose SQL errors or private PHP session data.
 
-            "message" =>
-                "Student data fetch error",
-
-            "error" =>
-                $e->getMessage()
-        ],
-        JSON_UNESCAPED_UNICODE |
-        JSON_PRETTY_PRINT
+    error_log(
+        'PJMC student_info: identity verification unavailable'
     );
 
-    exit;
+    pjmcStudentInfoResponse(503, [
+        'success' => false,
+        'code' => 'VERIFICATION_UNAVAILABLE',
+        'message' => 'Student data fetch error'
+    ]);
 }
 
 
 // =========================================================
-// PHOTO
-// =========================================================
-//
-// Database में सिर्फ filename है:
-//
-// student_15_xxxxxxxxx.jpg
-//
-// Actual folder:
-//
-// uploads/students/
-//
-
-$photoFileName =
-    trim(
-        (string)($student['photo'] ?? '')
-    );
-
-
-// =========================================================
-// DEFAULT PHOTO
+// EXISTING PROFILE PHOTO SYSTEM
 // =========================================================
 
-if (
-    $photoFileName === ''
-) {
+$photoFileName = trim(
+    (string)($student['photo'] ?? '')
+);
 
-    $photoFileName =
-        'default.png';
+if ($photoFileName === '') {
+
+    $photoFileName = 'default.png';
 }
-
-
-// =========================================================
-// PHOTO FILE CHECK
-// =========================================================
 
 $photoDiskPath =
     __DIR__ .
     '/../uploads/students/' .
     basename($photoFileName);
 
+if (!is_file($photoDiskPath)) {
 
-// =========================================================
-// IF FILE DOES NOT EXIST
-// =========================================================
-
-if (
-    !is_file($photoDiskPath)
-) {
-
-    $photoFileName =
-        'default.png';
+    $photoFileName = 'default.png';
 }
 
 
 // =========================================================
 // WEBSITE BASE URL
 // =========================================================
-//
-// अपने existing domain के अनुसार
-// यही URL Android में जाएगा.
-//
 
-$baseUrl =
-    'https://shivamonline.gt.tc';
-
-
-// =========================================================
-// FULL PHOTO URL
-// =========================================================
+$baseUrl = 'https://shivamonline.gt.tc';
 
 $studentPhoto =
     $baseUrl .
@@ -246,53 +207,61 @@ $studentPhoto =
         basename($photoFileName)
     );
 
-
-// =========================================================
-// SAVE PHOTO IN SESSION
-// =========================================================
-//
-// आगे app में दोबारा जरूरत पड़े तो
-// session में भी उपलब्ध रहेगा.
-//
-
-$_SESSION['student_photo'] =
-    $studentPhoto;
+$_SESSION['student_photo'] = $studentPhoto;
 
 
 // =========================================================
-// SUCCESS RESPONSE
+// PROFILE RESPONSE
 // =========================================================
 
-echo json_encode(
-    [
-        "success" => true,
+$profile = [
 
-        "message" =>
-            "Student session मिल गई",
+    'student_id' =>
+        (int)$student['id'],
 
-        "session_id" =>
-            session_id(),
+    'student_name' =>
+        $student['student_name'],
 
-        "student_id" =>
-            (int)$student['id'],
+    'admission_no' =>
+        $student['admission_no'],
 
-        "student_name" =>
-            $student['student_name'],
+    'student_photo' =>
+        $studentPhoto
+];
 
-        "admission_no" =>
-            $student['admission_no'],
+session_write_close();
 
-        "student_photo" =>
-            $studentPhoto,
 
-        "photo_file" =>
-            basename($photoFileName),
+// =========================================================
+// SUCCESSFUL OFFLINE VERIFICATION
+// =========================================================
 
-        "all_session" =>
-            $_SESSION
-    ],
-    JSON_UNESCAPED_UNICODE |
-    JSON_PRETTY_PRINT
+pjmcStudentInfoResponse(
+    200,
+    array_merge(
+        [
+            'success' => true,
+            'message' => 'Student session मिल गई'
+        ],
+        $profile,
+        [
+            'photo_file' =>
+                basename($photoFileName),
+
+            // Compatibility with older Android builds.
+            // Only required profile fields are returned.
+
+            'all_session' => $profile,
+
+            'offline_verification' => [
+
+                'version' => 1,
+
+                'student_id' =>
+                    (int)$student['id'],
+
+                'allowed' => true
+            ]
+        ]
+    )
 );
-
-exit;

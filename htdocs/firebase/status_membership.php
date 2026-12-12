@@ -16,6 +16,9 @@ if (!defined('PJMC_STATUS_INTERNAL')) {
 require_once dirname(__DIR__)
     . '/admin/notifications/firebase_notification.php';
 
+if (!defined('PJMC_STATUS_REVISION_INTERNAL')) define('PJMC_STATUS_REVISION_INTERNAL', true);
+require_once dirname(__DIR__) . '/admin/status/status_revision.php';
+
 
 /* =====================================================
    STUDENT UID
@@ -705,6 +708,11 @@ function pjmcStatusSyncMembership(
         }
 
 
+        // A revoked student is already ineligible in the SQL manifest.
+        if ($fields['isActive']['booleanValue'] === false) {
+            pjmcStatusRecordChange($conn, 'member', $studentId, $revision, 'withdraw');
+        }
+
         /* Firestore synchronization. */
 
         try {
@@ -768,6 +776,9 @@ function pjmcStatusSyncMembership(
 
         );
 
+        if ($fields['isActive']['booleanValue'] === true) {
+            pjmcStatusRecordChange($conn, 'member', $studentId, $revision, 'ready');
+        }
         $conn->commit();
 
         return pjmcStatusMembershipResult(

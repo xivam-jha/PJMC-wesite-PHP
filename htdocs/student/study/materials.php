@@ -1,67 +1,93 @@
 <?php
 
 error_reporting(E_ALL);
-ini_set('display_errors',1);
+ini_set('display_errors', 0);
+ini_set('display_startup_errors', 0);
 
-if(session_status()==PHP_SESSION_NONE){
+/*
+=========================================================
+PJMC STUDENT ERP
+Premium Digital Document Library
+
+Study Material - File Listing
+=========================================================
+*/
+
+/* =====================================================
+   STUDENT SESSION
+===================================================== */
+
+if (session_status() === PHP_SESSION_NONE) {
     session_name('PJMC_STUDENT_SESSION');
     session_start();
 }
 
-if(!isset($_SESSION['student_id'])){
-    header("Location:../login.php");
+if (!isset($_SESSION['student_id'])) {
+    header("Location: ../login.php");
     exit;
 }
 
 require_once("../../config.php");
 
-/*=========================================
-LOAD STUDENT
-=========================================*/
+$student_id = (int)$_SESSION['student_id'];
 
-$stmt=$conn->prepare("
-SELECT class,student_name
-FROM students
-WHERE id=?
-LIMIT 1
+/* =====================================================
+   LOAD STUDENT
+===================================================== */
+
+$stmt = $conn->prepare("
+    SELECT class, student_name
+    FROM students
+    WHERE id = ?
+    LIMIT 1
 ");
 
-$stmt->execute([$_SESSION['student_id']]);
+$stmt->execute([$student_id]);
 
-$student=$stmt->fetch(PDO::FETCH_ASSOC);
+$student = $stmt->fetch(PDO::FETCH_ASSOC);
 
-if(!$student){
+if (!$student) {
+    $_SESSION = [];
     session_destroy();
-    header("Location:../login.php");
+
+    header("Location: ../login.php");
     exit;
 }
 
-$class=$student['class'];
+$class = $student['class'];
 
-/*=========================================
-GET SUBJECT & FOLDER
-=========================================*/
+/* =====================================================
+   GET SUBJECT AND FOLDER
+===================================================== */
 
-$subject=trim($_GET['subject'] ?? '');
-$folder=trim($_GET['folder'] ?? '');
+$subject = isset($_GET['subject']) &&
+           is_string($_GET['subject'])
+    ? trim($_GET['subject'])
+    : '';
 
-if($subject=="" || $folder==""){
-    header("Location:index.php");
+$folder = isset($_GET['folder']) &&
+          is_string($_GET['folder'])
+    ? trim($_GET['folder'])
+    : '';
+
+if ($subject === '' || $folder === '') {
+    header("Location: index.php");
     exit;
 }
 
-/*=========================================
-LOAD MATERIALS
-=========================================*/
+/* =====================================================
+   LOAD STUDY MATERIALS
 
-$stmt=$conn->prepare("
-SELECT *
-FROM study_material
-WHERE
-subject=?
-AND folder_name=?
-AND FIND_IN_SET(?,class)
-ORDER BY created_at DESC
+   Existing class permissions preserved.
+===================================================== */
+
+$stmt = $conn->prepare("
+    SELECT *
+    FROM study_material
+    WHERE subject = ?
+      AND folder_name = ?
+      AND FIND_IN_SET(?, class)
+    ORDER BY created_at DESC
 ");
 
 $stmt->execute([
@@ -70,1303 +96,3107 @@ $stmt->execute([
     $class
 ]);
 
-$materials=$stmt->fetchAll(PDO::FETCH_ASSOC);
+$materials = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+$totalMaterials = count($materials);
+
+$totalVideos = 0;
+
+/* =====================================================
+   HTML ESCAPE
+===================================================== */
+
+function pjmcMaterialEscape($value) {
+
+    return htmlspecialchars(
+        (string)$value,
+        ENT_QUOTES | ENT_SUBSTITUTE,
+        'UTF-8'
+    );
+}
+
+/* =====================================================
+   SAFE VIDEO LINKS
+===================================================== */
+
+function pjmcMaterialVideoUrl($value) {
+
+    $url = trim((string)$value);
+
+    if ($url === '') {
+        return '';
+    }
+
+    if (!filter_var($url, FILTER_VALIDATE_URL)) {
+        return '';
+    }
+
+    $scheme = strtolower(
+        (string)parse_url($url, PHP_URL_SCHEME)
+    );
+
+    if (!in_array($scheme, ['http', 'https'], true)) {
+        return '';
+    }
+
+    return $url;
+}
+
+foreach ($materials as $material) {
+
+    if (
+        pjmcMaterialVideoUrl(
+            $material['video_link'] ?? ''
+        ) !== ''
+    ) {
+        $totalVideos++;
+    }
+}
+
+/* =====================================================
+   SUBJECT COLORS
+
+   Matches PJMC Digital Bookshelf.
+===================================================== */
+
+$subjectThemes = [
+
+    'Mathematics'      => ['#3269d2', '#80aaff', '#17418d'],
+    'Science'          => ['#168b78', '#72d5b9', '#075e51'],
+    'English'          => ['#9365c8', '#c5a0ee', '#633a9a'],
+    'Hindi'            => ['#d58a31', '#f5be71', '#a15c17'],
+    'Social Science'   => ['#537ca8', '#9abfdf', '#315477'],
+    'Maithili'         => ['#bd6187', '#efa9c5', '#8e365e'],
+    'Physics'          => ['#4e58bd', '#999fee', '#303984'],
+    'Chemistry'        => ['#159aaa', '#75d8df', '#086775'],
+    'Biology'          => ['#639b42', '#a7d681', '#3b6c24'],
+    'History'          => ['#a37b5b', '#d9b89a', '#745039'],
+    'Geography'        => ['#168c91', '#83d2d0', '#0d5c64'],
+    'Political Science'=> ['#425875', '#8da7c8', '#26384f'],
+    'Economics'        => ['#b18b35', '#e8cc79', '#7e6020'],
+    'Business Studies' => ['#69788e', '#aebed2', '#414f65'],
+    'Accountancy'      => ['#a94d63', '#df91a3', '#763044']
+];
+
+$theme = $subjectThemes[$subject]
+    ?? ['#3269d2', '#80aaff', '#17418d'];
+
+$themeColor = $theme[0];
+$themeLight = $theme[1];
+$themeDark  = $theme[2];
+
+/* =====================================================
+   PDF FILE SIZE
+
+   Optional local file information.
+   No additional network request.
+===================================================== */
+
+function pjmcMaterialFileSize($filename) {
+
+    $filename = (string)$filename;
+
+    if (
+        $filename === '' ||
+        basename($filename) !== $filename
+    ) {
+        return '';
+    }
+
+    $path = __DIR__ .
+        '/../../uploads/study/' .
+        $filename;
+
+    if (!is_file($path)) {
+        return '';
+    }
+
+    $bytes = @filesize($path);
+
+    if ($bytes === false) {
+        return '';
+    }
+
+    if ($bytes >= 1048576) {
+
+        return number_format(
+            $bytes / 1048576,
+            2
+        ) . ' MB';
+    }
+
+    if ($bytes >= 1024) {
+
+        return number_format(
+            $bytes / 1024,
+            1
+        ) . ' KB';
+    }
+
+    return $bytes . ' B';
+}
 
 ?>
-
 <!DOCTYPE html>
-
 <html lang="en">
 
 <head>
 
 <meta charset="UTF-8">
 
-<meta name="viewport"
-content="width=device-width,initial-scale=1">
+<meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+>
+
+<meta name="theme-color" content="#edf1f7">
 
 <title>
-<?php echo htmlspecialchars($folder); ?>
+    <?= pjmcMaterialEscape($folder) ?> | PJMC
 </title>
 
 <link
-href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-rel="stylesheet">
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+>
 
 <link
-rel="stylesheet"
-href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
-
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
+>
 
 <style>
 
-/*=========================================
-BODY
-=========================================*/
+/* =====================================================
+   PJMC PREMIUM THEME
+===================================================== */
 
-body{
+:root {
 
-    background:#eef3fb;
+    --ml-bg: #edf1f7;
+    --ml-surface: #f4f7fc;
+    --ml-text: #26374e;
+    --ml-muted: #718198;
 
+    --ml-accent: <?= $themeColor ?>;
+    --ml-light: <?= $themeLight ?>;
+    --ml-dark: <?= $themeDark ?>;
+
+    --ml-shadow:
+        7px 7px 17px rgba(158,173,194,.32),
+        -7px -7px 17px rgba(255,255,255,.94);
+
+    --ml-inset:
+        inset 3px 3px 7px #dbe3ef,
+        inset -3px -3px 7px #ffffff;
 }
 
-
-/*=========================================
-MATERIAL CARD
-=========================================*/
-
-.material-card{
-
-    border:none;
-
-    border-radius:18px;
-
-    box-shadow:
-        0 5px 15px rgba(0,0,0,.08);
-
-    transition:.3s;
-
+body {
+    margin: 0;
+    background: var(--ml-bg);
+    font-family: Arial, sans-serif;
+    -webkit-tap-highlight-color: transparent;
 }
 
-.material-card:hover{
-
-    transform:translateY(-5px);
-
+body.ml-popup-open {
+    overflow: hidden;
 }
 
+#pjmcMaterialLibrary {
+    min-height: 100vh;
+    color: var(--ml-text);
 
-/*=========================================
-PREMIUM DOWNLOAD OVERLAY
-=========================================*/
-
-#materialDownloadOverlay{
-
-    position:fixed;
-
-    inset:0;
-
-    display:none;
-
-    align-items:center;
-
-    justify-content:center;
-
-    padding:18px;
-
-    background:
-        rgba(7,16,35,.74);
-
-    backdrop-filter:blur(9px);
-
-    -webkit-backdrop-filter:blur(9px);
-
-    z-index:999999;
-
-    animation:
-        overlayFade .25s ease;
-
+    padding-bottom:
+        calc(110px + env(safe-area-inset-bottom,0px));
 }
 
-
-/*=========================================
-PREMIUM POPUP
-=========================================*/
-
-.material-download-popup{
-
-    width:100%;
-
-    max-width:420px;
-
-    position:relative;
-
-    padding:27px 23px 22px;
-
-    text-align:center;
-
-    border-radius:29px;
-
-    background:
-        rgba(255,255,255,.98);
-
-    border:
-        1px solid rgba(255,255,255,.9);
-
-    box-shadow:
-
-        0 30px 80px rgba(0,0,0,.35),
-
-        0 8px 30px
-        rgba(13,110,253,.12);
-
-    animation:
-        popupShow .4s
-        cubic-bezier(.18,.89,.32,1.28);
-
+#pjmcMaterialLibrary *,
+#materialDownloadOverlay * {
+    box-sizing: border-box;
 }
 
-
-/*=========================================
-TOP LINE
-=========================================*/
-
-.popup-top-line{
-
-    width:58px;
-
-    height:5px;
-
-    margin:
-        0 auto 18px;
-
-    border-radius:20px;
-
-    background:
-        linear-gradient(
-            90deg,
-            #0d6efd,
-            #6610f2
-        );
-
+#pjmcMaterialLibrary [hidden],
+#materialDownloadOverlay[hidden] {
+    display: none !important;
 }
 
+/* =====================================================
+   STICKY HEADER
+===================================================== */
 
-/*=========================================
-CLOSE BUTTON
-=========================================*/
+.ml-header {
 
-.material-popup-close{
+    position: sticky;
+    top: 0;
+    z-index: 90;
 
-    position:absolute;
+    background: rgba(237,241,247,.95);
 
-    top:13px;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
 
-    right:13px;
-
-    width:38px;
-
-    height:38px;
-
-    border:none;
-
-    border-radius:50%;
-
-    display:flex;
-
-    align-items:center;
-
-    justify-content:center;
-
-    background:#f1f3f7;
-
-    color:#667085;
-
-    font-size:16px;
-
-    cursor:pointer;
-
-    transition:.25s;
-
+    border-bottom: 1px solid rgba(255,255,255,.9);
 }
 
-.material-popup-close:hover{
+.ml-header-inner {
 
-    background:#ffe6e6;
+    max-width: 1180px;
+    margin: auto;
+    padding: 15px 20px;
 
-    color:#dc3545;
-
-    transform:rotate(90deg);
-
+    display: flex;
+    align-items: center;
+    gap: 15px;
 }
 
+.ml-back {
 
-/*=========================================
-ICON
-=========================================*/
+    width: 46px;
+    height: 46px;
+    flex-shrink: 0;
 
-.material-popup-icon{
+    display: flex;
+    align-items: center;
+    justify-content: center;
 
-    width:72px;
+    border-radius: 16px;
+    border: 1px solid #fff;
 
-    height:72px;
+    background: var(--ml-surface);
+    color: var(--ml-accent);
 
-    margin:
-        0 auto 13px;
+    box-shadow: var(--ml-shadow);
+    text-decoration: none;
 
-    border-radius:50%;
+    transition: transform .18s;
+}
 
-    display:flex;
+.ml-back:hover {
+    color: var(--ml-accent);
+}
 
-    align-items:center;
+.ml-back:active {
+    transform: scale(.93);
+    box-shadow: var(--ml-inset);
+}
 
-    justify-content:center;
+.ml-header-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.ml-header-title {
+
+    margin: 0;
+
+    font-size: 21px;
+    font-weight: 800;
+
+    overflow-wrap: anywhere;
+}
+
+.ml-header-subtitle {
+
+    color: var(--ml-muted);
+    font-size: 12px;
+    margin-top: 4px;
+}
+
+.ml-header-icon {
+
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 15px;
+
+    color: var(--ml-accent);
+    background: var(--ml-surface);
+
+    box-shadow: var(--ml-shadow);
+
+    border: 1px solid #fff;
+
+    font-size: 19px;
+}
+
+/* =====================================================
+   MAIN CONTAINER
+===================================================== */
+
+.ml-container {
+
+    max-width: 1180px;
+    margin: auto;
+    padding: 24px 20px;
+}
+
+/* =====================================================
+   PREMIUM FOLDER SUMMARY
+===================================================== */
+
+.ml-folder-summary {
+
+    position: relative;
+
+    display: flex;
+    align-items: center;
+
+    gap: 22px;
+
+    padding: 26px;
+    margin-bottom: 26px;
+
+    border-radius: 28px;
+    border: 1px solid #fff;
 
     background:
         linear-gradient(
-            135deg,
-            #e8f1ff,
-            #f0e9ff
+            145deg,
+            #fafcff,
+            #e9eff8
         );
 
-    box-shadow:
-        0 10px 28px
-        rgba(13,110,253,.12);
+    box-shadow: var(--ml-shadow);
 
+    overflow: hidden;
 }
 
-.material-popup-icon i{
+.ml-folder-summary::before {
 
-    font-size:32px;
+    content: "";
+
+    position: absolute;
+
+    right: -70px;
+    top: -100px;
+
+    width: 230px;
+    height: 230px;
+
+    background: var(--ml-light);
+
+    opacity: .08;
+    border-radius: 50%;
+
+    pointer-events: none;
+}
+
+/* =====================================================
+   REALISTIC 3D FOLDER ART
+===================================================== */
+
+.ml-folder-art {
+
+    position: relative;
+
+    width: 113px;
+    flex-shrink: 0;
+}
+
+.ml-folder-art svg {
+
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+.ml-folder-details {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+
+.ml-folder-title {
+
+    margin: 0;
+
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1.3;
+
+    overflow-wrap: anywhere;
+}
+
+.ml-folder-meta {
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+
+    gap: 10px;
+
+    color: var(--ml-muted);
+    font-size: 13px;
+
+    margin-top: 12px;
+}
+
+.ml-folder-meta span {
+
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.ml-folder-meta i {
+    color: var(--ml-accent);
+}
+
+/* =====================================================
+   SEARCH BAR
+===================================================== */
+
+.ml-search {
+
+    display: flex;
+    align-items: center;
+
+    height: 52px;
+
+    gap: 12px;
+    padding: 0 16px;
+
+    margin-bottom: 24px;
+
+    border-radius: 18px;
+
+    background: #e9eef6;
+
+    border: 1px solid rgba(255,255,255,.9);
+
+    box-shadow: var(--ml-inset);
+}
+
+.ml-search:focus-within {
+    border-color: var(--ml-light);
+}
+
+.ml-search > i {
+    color: #8495ad;
+}
+
+.ml-search input {
+
+    width: 100%;
+    height: 100%;
+
+    flex: 1;
+    min-width: 0;
+
+    border: 0;
+    outline: 0;
+    background: transparent;
+
+    padding: 0;
+
+    color: var(--ml-text);
+    font-size: 14px;
+}
+
+.ml-search input::placeholder {
+    color: #8998ab;
+}
+
+.ml-search input::-webkit-search-cancel-button {
+    display: none;
+}
+
+.ml-clear-search {
+
+    width: 30px;
+    height: 30px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border: 0;
+    border-radius: 10px;
+
+    background: #dce5f1;
+    color: #64758d;
+
+    cursor: pointer;
+}
+
+/* =====================================================
+   SECTION HEADER
+===================================================== */
+
+.ml-section-header {
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 12px;
+
+    margin-bottom: 19px;
+}
+
+.ml-section-title {
+
+    margin: 0;
+
+    font-size: 21px;
+    font-weight: 800;
+}
+
+.ml-section-count {
+
+    font-size: 12px;
+    color: var(--ml-muted);
+
+    font-variant-numeric: tabular-nums;
+}
+
+/* =====================================================
+   MATERIAL GRID
+===================================================== */
+
+.ml-material-grid {
+
+    display: grid;
+
+    grid-template-columns:
+        repeat(2,minmax(0,1fr));
+
+    gap: 22px;
+
+    align-items: stretch;
+}
+
+/* =====================================================
+   DOCUMENT CARD
+===================================================== */
+
+.material-card {
+
+    display: flex;
+    flex-direction: column;
+
+    min-width: 0;
+
+    padding: 20px;
+
+    border-radius: 25px;
+    border: 1px solid #fff;
 
     background:
         linear-gradient(
-            135deg,
-            #0d6efd,
-            #6610f2
+            145deg,
+            #fafcff,
+            #eff3f9
         );
 
-    -webkit-background-clip:text;
+    box-shadow: var(--ml-shadow);
 
-    -webkit-text-fill-color:transparent;
-
+    transition:
+        transform .2s,
+        box-shadow .2s;
 }
 
+@media (hover:hover) {
 
-/*=========================================
-TITLE
-=========================================*/
+    .material-card:hover {
 
-.material-popup-title{
+        transform: translateY(-3px);
 
-    font-size:22px;
-
-    font-weight:800;
-
-    color:#172033;
-
-    margin-bottom:7px;
-
+        box-shadow:
+            9px 11px 23px rgba(158,173,194,.36),
+            -6px -6px 15px #fff;
+    }
 }
 
+.ml-document-heading {
 
-/*=========================================
-MESSAGE
-=========================================*/
+    display: flex;
+    align-items: flex-start;
 
-.material-popup-message{
-
-    font-size:14px;
-
-    line-height:1.65;
-
-    color:#667085;
-
-    margin-bottom:12px;
-
+    gap: 15px;
 }
 
+/* =====================================================
+   REALISTIC PDF ICON
+===================================================== */
 
-/*=========================================
-PREMIUM CIRCULAR DOWNLOAD PROGRESS
-=========================================*/
+.ml-pdf-art {
 
-.circular-loader{
+    position: relative;
 
-    width:142px;
+    width: 65px;
+    height: 80px;
 
-    height:142px;
-
-    margin:10px auto 17px;
-
-    position:relative;
-
-    display:flex;
-
-    align-items:center;
-
-    justify-content:center;
-
+    flex-shrink: 0;
 }
 
-.progress-ring{
+.ml-pdf-art svg {
 
-    width:142px;
-
-    height:142px;
-
-    transform:rotate(-90deg);
-
-    overflow:visible;
-
-}
-
-.progress-ring-track,
-.progress-ring-value{
-
-    fill:none;
-
-    stroke-width:10;
-
-}
-
-.progress-ring-track{
-
-    stroke:#edf1f7;
-
-}
-
-.progress-ring-value{
-
-    stroke:url(#downloadGradient);
-
-    stroke-linecap:round;
-
-    stroke-dasharray:389.56;
-
-    stroke-dashoffset:275;
-
-    transition:stroke-dashoffset .55s ease;
+    display: block;
+    width: 100%;
+    height: 100%;
 
     filter:
-        drop-shadow(0 4px 8px rgba(13,110,253,.18));
-
+        drop-shadow(
+            3px 5px 5px rgba(45,60,90,.14)
+        );
 }
 
-.progress-ring-glow{
+.ml-document-info {
 
-    fill:none;
+    flex: 1;
+    min-width: 0;
 
-    stroke:url(#downloadGradient);
-
-    stroke-width:2.5;
-
-    stroke-linecap:round;
-
-    stroke-dasharray:389.56;
-
-    stroke-dashoffset:275;
-
-    opacity:.22;
-
-    filter:
-        blur(2px);
-
-    transition:stroke-dashoffset .18s ease-out;
-
+    padding-top: 3px;
 }
 
-.loader-center{
+.ml-document-title {
 
-    position:absolute;
+    margin: 0;
 
-    inset:18px;
+    color: var(--ml-text);
 
-    z-index:2;
+    font-size: 17px;
+    font-weight: 750;
+    line-height: 1.45;
 
-    display:flex;
-
-    flex-direction:column;
-
-    align-items:center;
-
-    justify-content:center;
-
-    border-radius:50%;
-
-    background:
-        radial-gradient(circle at 35% 28%, #ffffff 0%, #f7faff 52%, #eef4ff 100%);
-
-    box-shadow:
-        inset 0 2px 10px rgba(255,255,255,.9),
-        0 10px 26px rgba(13,110,253,.10);
-
+    overflow-wrap: anywhere;
 }
 
-.progress-percent{
+/* =====================================================
+   FILE INFORMATION
+===================================================== */
 
-    font-size:28px;
+.ml-document-meta {
 
-    line-height:1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
 
-    font-weight:900;
+    gap: 7px 13px;
 
-    letter-spacing:-.8px;
+    margin-top: 9px;
 
-    color:#172033;
-
+    color: var(--ml-muted);
+    font-size: 11px;
 }
 
-.progress-unit{
+.ml-document-meta span {
 
-    font-size:11px;
+    display: inline-flex;
 
-    font-weight:800;
+    align-items: center;
 
-    color:#667085;
-
-    margin-top:4px;
-
+    gap: 5px;
 }
 
-.progress-success-icon{
-
-    display:none;
-
-    width:42px;
-
-    height:42px;
-
-    border-radius:50%;
-
-    align-items:center;
-
-    justify-content:center;
-
-    background:
-        linear-gradient(135deg,#16a34a,#22c55e);
-
-    color:#fff;
-
-    font-size:20px;
-
-    box-shadow:0 8px 18px rgba(34,197,94,.25);
-
+.ml-document-meta i {
+    color: #8298b7;
 }
 
-.progress-file-size{
+.ml-document-description {
 
-    margin-top:8px;
+    margin: 15px 0 0;
 
-    font-size:11px;
+    color: #65758d;
 
-    font-weight:700;
+    font-size: 13px;
+    line-height: 1.7;
 
-    color:#7b8496;
-
-    min-height:16px;
-
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
+/* =====================================================
+   DOWNLOAD AND VIDEO BUTTONS
+===================================================== */
 
-/*=========================================
-WARNING
-=========================================*/
+.ml-actions {
 
-.material-popup-warning{
+    display: flex;
 
-    display:block;
+    flex-wrap: wrap;
+    align-items: stretch;
 
-    text-align:center;
+    gap: 10px;
 
-    background:#fff8e6;
-
-    border:
-        1px solid #ffe1a1;
-
-    color:#8a6500;
-
-    border-radius:13px;
-
-    padding:
-        10px 11px;
-
-    font-size:12.5px;
-
-    line-height:1.5;
-
-    margin-top:3px;
-
-    margin-bottom:13px;
-
+    margin-top: auto;
+    padding-top: 19px;
 }
 
+.ml-action {
 
-/*=========================================
-OK BUTTON
-=========================================*/
+    display: flex;
 
-.material-popup-ok{
+    align-items: center;
+    justify-content: center;
 
-    width:100%;
+    gap: 9px;
 
-    border:none;
+    flex: 1 1 125px;
 
-    border-radius:14px;
+    min-height: 46px;
 
-    padding:
-        13px 18px;
+    padding: 12px 14px;
+
+    border-radius: 15px;
+
+    font-size: 13px;
+    font-weight: 700;
+
+    text-decoration: none;
+
+    transition:
+        transform .18s,
+        filter .18s,
+        box-shadow .18s;
+}
+
+.ml-action:active {
+    transform: scale(.965);
+}
+
+.ml-download {
+
+    color: #ffffff;
 
     background:
         linear-gradient(
             135deg,
-            #0d6efd,
-            #6610f2
+            var(--ml-accent),
+            var(--ml-dark)
         );
 
-    color:#fff;
-
-    font-size:15px;
-
-    font-weight:700;
-
-    cursor:pointer;
+    border: 1px solid rgba(255,255,255,.25);
 
     box-shadow:
-        0 8px 22px
-        rgba(13,110,253,.27);
-
-    transition:.25s;
-
+        0 5px 12px rgba(40,70,120,.20),
+        inset 0 1px 0 rgba(255,255,255,.25);
 }
 
-.material-popup-ok:hover{
+.ml-download:hover {
+    color: #fff;
+    filter: brightness(1.06);
+}
 
-    transform:translateY(-2px);
+.ml-watch {
+
+    color: #bd3e49;
+
+    border: 1px solid #fff;
+
+    background:
+        linear-gradient(
+            145deg,
+            #fff5f6,
+            #f4e2e6
+        );
 
     box-shadow:
-        0 12px 27px
-        rgba(13,110,253,.34);
-
+        4px 4px 9px #dce1e9,
+        -4px -4px 9px #fff;
 }
 
-.material-popup-ok:active{
-
-    transform:scale(.98);
-
+.ml-watch:hover {
+    color: #a72d39;
 }
 
+.ml-watch i {
 
-/*=========================================
-ANIMATIONS
-=========================================*/
-
-@keyframes overlayFade{
-
-    from{
-
-        opacity:0;
-
-    }
-
-    to{
-
-        opacity:1;
-
-    }
-
+    font-size: 16px;
 }
 
+/* =====================================================
+   EMPTY STATE
+===================================================== */
 
-@keyframes popupShow{
+.ml-empty {
 
-    from{
+    grid-column: 1 / -1;
 
-        opacity:0;
+    padding: 48px 20px;
 
-        transform:
-            scale(.88)
-            translateY(18px);
+    border-radius: 27px;
+    border: 1px solid #fff;
 
-    }
+    text-align: center;
 
-    to{
+    background: var(--ml-surface);
 
-        opacity:1;
-
-        transform:
-            scale(1)
-            translateY(0);
-
-    }
-
+    box-shadow: var(--ml-shadow);
 }
 
+.ml-empty-icon {
 
-/*=========================================
-MOBILE
-=========================================*/
+    width: 78px;
+    height: 78px;
 
-@media(max-width:480px){
+    display: flex;
+    align-items: center;
+    justify-content: center;
 
-    .material-download-popup{
+    margin: 0 auto 20px;
 
-        max-width:360px;
+    border-radius: 24px;
 
-        padding:
-            25px 18px 20px;
+    background: #eaf0f8;
+    color: var(--ml-accent);
 
-        border-radius:25px;
+    box-shadow: var(--ml-inset);
 
+    font-size: 30px;
+}
+
+.ml-empty-title {
+
+    margin: 0 0 8px;
+
+    font-size: 17px;
+    font-weight: 750;
+}
+
+.ml-empty-message {
+
+    margin: 0;
+
+    color: var(--ml-muted);
+
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+/* =====================================================
+   BACK TO FOLDERS
+===================================================== */
+
+.ml-bottom-back {
+
+    display: flex;
+    justify-content: center;
+
+    margin-top: 30px;
+}
+
+.ml-back-link {
+
+    display: inline-flex;
+    align-items: center;
+
+    gap: 9px;
+
+    padding: 13px 19px;
+
+    border-radius: 15px;
+    border: 1px solid #fff;
+
+    background: var(--ml-surface);
+    color: var(--ml-accent);
+
+    box-shadow: var(--ml-shadow);
+
+    text-decoration: none;
+
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.ml-back-link:hover {
+    color: var(--ml-accent);
+}
+
+.ml-back-link:active {
+    box-shadow: var(--ml-inset);
+}
+
+/* =====================================================
+   PREMIUM DOWNLOAD OVERLAY
+
+   Soft blurred background.
+   No harsh black dim.
+===================================================== */
+
+#materialDownloadOverlay {
+
+    position: fixed;
+    inset: 0;
+
+    z-index: 999999;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 20px;
+
+    background: rgba(182,195,214,.53);
+
+    backdrop-filter: blur(13px);
+    -webkit-backdrop-filter: blur(13px);
+
+    opacity: 0;
+
+    transition: opacity .22s ease;
+
+    overscroll-behavior: contain;
+}
+
+#materialDownloadOverlay.ml-visible {
+    opacity: 1;
+}
+
+/* =====================================================
+   NEUMORPHISM DOWNLOAD POPUP
+===================================================== */
+
+.material-download-popup {
+
+    position: relative;
+
+    width: 100%;
+    max-width: 365px;
+
+    max-height: 90vh;
+    max-height: 90dvh;
+
+    overflow: auto;
+
+    padding: 30px 23px 23px;
+
+    border-radius: 30px;
+
+    background:
+        linear-gradient(
+            145deg,
+            #f8faff,
+            #eaf0f8
+        );
+
+    border: 1px solid rgba(255,255,255,.95);
+
+    box-shadow:
+        14px 18px 42px rgba(80,98,128,.25),
+        -8px -8px 22px rgba(255,255,255,.55);
+
+    text-align: center;
+
+    transform: scale(.94) translateY(10px);
+
+    transition:
+        transform .24s cubic-bezier(.2,.75,.3,1);
+}
+
+#materialDownloadOverlay.ml-visible
+.material-download-popup {
+
+    transform: scale(1) translateY(0);
+}
+
+/* =====================================================
+   POPUP CLOSE
+===================================================== */
+
+.material-popup-close {
+
+    position: absolute;
+    top: 13px;
+    right: 13px;
+
+    width: 35px;
+    height: 35px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 12px;
+    border: 1px solid #fff;
+
+    background: #eef2f8;
+    color: #75849b;
+
+    box-shadow:
+        3px 3px 7px #d7dfeb,
+        -3px -3px 7px #fff;
+
+    cursor: pointer;
+
+    transition: transform .18s;
+}
+
+.material-popup-close:active {
+    transform: scale(.9);
+}
+
+/* =====================================================
+   DOWNLOAD ANIMATION
+
+   Indeterminate animation.
+   Does not simulate actual file progress.
+===================================================== */
+
+.circular-loader {
+
+    position: relative;
+
+    width: 145px;
+    height: 145px;
+
+    margin: 6px auto 23px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.progress-ring {
+
+    position: absolute;
+
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+
+    animation:
+        mlDownloadSpin 1.6s linear infinite;
+}
+
+.progress-ring-track {
+
+    fill: none;
+
+    stroke: #dbe3f0;
+    stroke-width: 8;
+}
+
+.progress-ring-value {
+
+    fill: none;
+
+    stroke: url(#downloadGradient);
+
+    stroke-width: 8;
+    stroke-linecap: round;
+
+    stroke-dasharray: 145 245;
+
+    filter:
+        drop-shadow(
+            0 2px 3px rgba(37,99,235,.15)
+        );
+}
+
+.loader-center {
+
+    position: absolute;
+    inset: 18px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 50%;
+
+    background:
+        radial-gradient(
+            circle at 32% 24%,
+            #ffffff,
+            #eef3fb 68%,
+            #e2eaf6
+        );
+
+    border: 1px solid #fff;
+
+    box-shadow:
+        5px 5px 12px #d6dfed,
+        -5px -5px 12px #fff;
+}
+
+.ml-download-symbol {
+
+    width: 50px;
+    height: 50px;
+
+    color: var(--ml-accent);
+}
+
+.ml-download-symbol svg {
+
+    display: block;
+
+    width: 100%;
+    height: 100%;
+}
+
+.ml-download-arrow {
+
+    animation:
+        mlArrowMove 1.2s ease-in-out infinite;
+}
+
+@keyframes mlDownloadSpin {
+
+    from {
+        transform: rotate(-90deg);
     }
 
+    to {
+        transform: rotate(270deg);
+    }
+}
 
-    .material-popup-title{
+@keyframes mlArrowMove {
 
-        font-size:20px;
-
+    0%,100% {
+        transform: translateY(-3px);
     }
 
+    50% {
+        transform: translateY(4px);
+    }
+}
 
-    .material-popup-message{
+/* =====================================================
+   POPUP INFORMATION
+===================================================== */
 
-        font-size:14px;
+.material-popup-title {
 
+    margin: 0 0 8px;
+
+    font-size: 21px;
+    font-weight: 800;
+
+    color: var(--ml-text);
+}
+
+.ml-popup-filename {
+
+    max-height: 65px;
+    overflow: auto;
+
+    color: #4d6180;
+
+    font-size: 14px;
+    font-weight: 700;
+
+    line-height: 1.5;
+
+    overflow-wrap: anywhere;
+}
+
+.ml-popup-filesize {
+
+    color: var(--ml-muted);
+
+    font-size: 12px;
+
+    margin-top: 4px;
+}
+
+.material-popup-message {
+
+    color: #718198;
+
+    font-size: 13px;
+    line-height: 1.65;
+
+    margin: 15px 0;
+}
+
+/* =====================================================
+   MINIMAL WARNING
+===================================================== */
+
+.material-popup-warning {
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 7px;
+
+    padding: 11px;
+
+    border-radius: 13px;
+
+    color: #8b733e;
+    background: #f5efdf;
+
+    border: 1px solid #fff9eb;
+
+    font-size: 11px;
+    line-height: 1.5;
+
+    margin-bottom: 16px;
+}
+
+/* =====================================================
+   POPUP OK BUTTON
+===================================================== */
+
+.material-popup-ok {
+
+    width: 100%;
+
+    min-height: 46px;
+
+    padding: 12px 16px;
+
+    border-radius: 15px;
+    border: 1px solid #fff;
+
+    background:
+        linear-gradient(
+            145deg,
+            #f4f7fc,
+            #e1e9f6
+        );
+
+    color: var(--ml-accent);
+
+    box-shadow:
+        5px 5px 10px #d2dceb,
+        -5px -5px 10px #fff;
+
+    font-size: 14px;
+    font-weight: 750;
+
+    cursor: pointer;
+
+    transition: transform .18s;
+}
+
+.material-popup-ok:active {
+
+    transform: scale(.98);
+
+    box-shadow: var(--ml-inset);
+}
+
+/* =====================================================
+   MOBILE RESPONSIVE
+===================================================== */
+
+@media (max-width:650px) {
+
+    .ml-header-inner {
+        padding: 13px 15px;
+        gap: 11px;
     }
 
-
-    .circular-loader{
-
-        width:118px;
-
-        height:118px;
-
+    .ml-header-title {
+        font-size: 18px;
     }
 
-    .progress-ring{
-
-        width:118px;
-
-        height:118px;
-
+    .ml-header-subtitle {
+        font-size: 11px;
     }
 
-    .progress-percent{
-
-        font-size:24px;
-
+    .ml-back {
+        width: 41px;
+        height: 41px;
+        border-radius: 14px;
     }
 
+    .ml-header-icon {
+        width: 39px;
+        height: 39px;
+        border-radius: 13px;
+        font-size: 17px;
+    }
+
+    .ml-container {
+        padding: 20px 13px;
+    }
+
+    .ml-folder-summary {
+
+        padding: 17px 14px;
+        gap: 13px;
+
+        margin-bottom: 23px;
+
+        border-radius: 23px;
+    }
+
+    .ml-folder-art {
+        width: 83px;
+    }
+
+    .ml-folder-title {
+        font-size: 21px;
+    }
+
+    .ml-folder-meta {
+        font-size: 11px;
+        gap: 7px 10px;
+        margin-top: 8px;
+    }
+
+    .ml-search {
+        height: 48px;
+        margin-bottom: 21px;
+    }
+
+    .ml-section-title {
+        font-size: 19px;
+    }
+
+    .ml-material-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .material-card {
+        padding: 16px;
+        border-radius: 21px;
+    }
+
+    .ml-document-heading {
+        gap: 12px;
+    }
+
+    .ml-pdf-art {
+        width: 53px;
+        height: 67px;
+    }
+
+    .ml-document-title {
+        font-size: 15px;
+    }
+
+    .ml-document-meta {
+        font-size: 10px;
+        gap: 6px 10px;
+    }
+
+    .ml-document-description {
+        font-size: 12px;
+        margin-top: 11px;
+    }
+
+    .ml-actions {
+        padding-top: 15px;
+        gap: 9px;
+    }
+
+    .ml-action {
+
+        min-height: 43px;
+
+        border-radius: 13px;
+
+        padding: 10px;
+
+        font-size: 12px;
+    }
+
+    .material-download-popup {
+
+        max-width: 340px;
+
+        padding: 28px 20px 21px;
+
+        border-radius: 27px;
+    }
+
+    .circular-loader {
+
+        width: 125px;
+        height: 125px;
+
+        margin-bottom: 20px;
+    }
+
+    .loader-center {
+        inset: 16px;
+    }
+
+    .ml-download-symbol {
+        width: 42px;
+        height: 42px;
+    }
+
+    .material-popup-title {
+        font-size: 19px;
+    }
+}
+
+@media (max-width:340px) {
+
+    .ml-folder-art {
+        width: 65px;
+    }
+
+    .ml-folder-title {
+        font-size: 18px;
+    }
+
+    .ml-header-title {
+        font-size: 16px;
+    }
+
+    .ml-action {
+        flex-basis: 100%;
+    }
+}
+
+/* =====================================================
+   LIGHT ENTRY ANIMATION
+===================================================== */
+
+@keyframes mlPageEnter {
+
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.ml-folder-summary,
+.ml-material-grid {
+
+    animation: mlPageEnter .28s ease-out both;
+}
+
+/* =====================================================
+   ACCESSIBILITY
+===================================================== */
+
+.ml-action:focus-visible,
+.ml-back:focus-visible,
+.ml-back-link:focus-visible,
+.material-popup-close:focus-visible,
+.material-popup-ok:focus-visible,
+.ml-clear-search:focus-visible {
+
+    outline: 2px solid var(--ml-accent);
+    outline-offset: 4px;
+}
+
+/* Stop loader when popup is not active. */
+
+#materialDownloadOverlay:not(.ml-visible)
+.progress-ring,
+
+#materialDownloadOverlay:not(.ml-visible)
+.ml-download-arrow {
+
+    animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion:reduce) {
+
+    #pjmcMaterialLibrary *,
+    #materialDownloadOverlay,
+    #materialDownloadOverlay * {
+
+        transition: none !important;
+        animation: none !important;
+    }
 }
 
 </style>
 
 </head>
 
-
 <body>
 
+<!-- ==================================================
+     MATERIAL LIBRARY
+=================================================== -->
 
-<div class="container mt-4">
+<main id="pjmcMaterialLibrary">
 
+    <!-- STICKY HEADER -->
 
-<h2 class="mb-4">
+    <header class="ml-header">
 
-<i class="fa-solid fa-folder-open text-warning"></i>
+        <div class="ml-header-inner">
 
-<?php echo htmlspecialchars($subject); ?>
+            <a
+                href="folders.php?subject=<?= urlencode($subject) ?>"
+                class="ml-back"
+                aria-label="Back to folders"
+            >
 
-/
+                <i class="fa-solid fa-arrow-left"></i>
 
-<?php echo htmlspecialchars($folder); ?>
+            </a>
 
-</h2>
+            <div class="ml-header-info">
 
+                <h1 class="ml-header-title">
 
-<div class="row">
+                    <?= pjmcMaterialEscape($subject) ?>
 
+                </h1>
 
-<?php
+                <div class="ml-header-subtitle">
 
-if(count($materials)==0){
+                    Study Materials
 
-?>
+                </div>
 
-<div class="col-12">
+            </div>
 
-<div class="alert alert-warning text-center">
+            <div
+                class="ml-header-icon"
+                aria-hidden="true"
+            >
 
-<i class="fa-solid fa-folder-open"></i>
+                <i class="fa-solid fa-folder-open"></i>
 
-No Study Material Available.
+            </div>
 
-</div>
+        </div>
 
-</div>
+    </header>
 
-<?php
+    <div class="ml-container">
 
-}else{
+        <!-- =========================================
+             FOLDER SUMMARY
+        ========================================== -->
 
-foreach($materials as $row){
+        <section class="ml-folder-summary">
 
-?>
+            <div
+                class="ml-folder-art"
+                aria-hidden="true"
+            >
 
+                <svg viewBox="0 0 110 90">
 
-<div class="col-lg-6 mb-4">
+                    <defs>
 
+                        <linearGradient
+                            id="mlFolderBack"
+                            x1="0%"
+                            y1="0%"
+                            x2="100%"
+                            y2="100%"
+                        >
 
-<div class="card material-card h-100">
+                            <stop
+                                offset="0%"
+                                stop-color="<?= $themeLight ?>"
+                            />
 
+                            <stop
+                                offset="100%"
+                                stop-color="<?= $themeColor ?>"
+                            />
 
-<div class="card-body">
+                        </linearGradient>
 
+                        <linearGradient
+                            id="mlFolderFront"
+                            x1="0%"
+                            y1="0%"
+                            x2="0%"
+                            y2="100%"
+                        >
 
-<h5 class="card-title">
+                            <stop
+                                offset="0%"
+                                stop-color="<?= $themeLight ?>"
+                            />
 
-<i class="fa-solid fa-file-pdf text-danger"></i>
+                            <stop
+                                offset="48%"
+                                stop-color="<?= $themeColor ?>"
+                            />
+
+                            <stop
+                                offset="100%"
+                                stop-color="<?= $themeDark ?>"
+                            />
+
+                        </linearGradient>
+
+                        <linearGradient
+                            id="mlFolderPaper"
+                            x1="0%"
+                            y1="0%"
+                            x2="0%"
+                            y2="100%"
+                        >
+
+                            <stop
+                                offset="0%"
+                                stop-color="#ffffff"
+                            />
+
+                            <stop
+                                offset="100%"
+                                stop-color="#dfe5ee"
+                            />
+
+                        </linearGradient>
+
+                    </defs>
+
+                    <ellipse
+                        cx="55"
+                        cy="82"
+                        rx="44"
+                        ry="5"
+                        fill="<?= $themeDark ?>"
+                        opacity=".14"
+                    />
+
+                    <!-- BACK FOLDER -->
+
+                    <path
 
-<?php
+                        d="M10 23
+                           Q10 14 19 14
+                           H42
+                           L51 23
+                           H91
+                           Q99 23 99 31
+                           V72
+                           H10 Z"
 
-echo htmlspecialchars(
-    $row['title']
-);
+                        fill="url(#mlFolderBack)"
+                    />
 
-?>
+                    <!-- DOCUMENTS -->
 
-</h5>
+                    <rect
+                        x="28"
+                        y="16"
+                        width="55"
+                        height="53"
+                        rx="5"
+                        fill="#d0dbe9"
+                        transform="rotate(8 55 42)"
+                    />
 
+                    <rect
+                        x="25"
+                        y="25"
+                        width="59"
+                        height="50"
+                        rx="5"
+                        fill="url(#mlFolderPaper)"
+                    />
 
-<?php if(!empty($row['description'])){ ?>
+                    <path
 
-<p class="text-muted">
+                        d="M34 35 H73
+                           M34 43 H65
+                           M34 51 H70"
 
-<?php
+                        stroke="#b0bfd4"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                    />
 
-echo nl2br(
-    htmlspecialchars(
-        $row['description']
-    )
-);
+                    <!-- FRONT FOLDER -->
 
-?>
+                    <path
 
-</p>
+                        d="M7 40
+                           Q6 35 13 35
+                           H99
+                           Q105 35 103 42
+                           L95 73
+                           Q93 79 87 79
+                           H20
+                           Q14 79 12 73 Z"
 
-<?php } ?>
+                        fill="url(#mlFolderFront)"
 
+                        stroke="rgba(255,255,255,.55)"
+                    />
 
-<table class="table table-sm">
+                    <path
+                        d="M14 37 H98"
+                        stroke="#ffffff"
+                        stroke-opacity=".6"
+                        stroke-linecap="round"
+                    />
 
+                    <rect
+                        x="44"
+                        y="53"
+                        width="23"
+                        height="10"
+                        rx="3"
+                        fill="#ffffff"
+                        opacity=".18"
+                    />
 
-<tr>
+                </svg>
 
-<th width="120">
-Subject
-</th>
+            </div>
 
-<td>
+            <div class="ml-folder-details">
 
-<?php
+                <h2 class="ml-folder-title">
 
-echo htmlspecialchars(
-    $row['subject']
-);
+                    <?= pjmcMaterialEscape($folder) ?>
 
-?>
+                </h2>
 
-</td>
+                <div class="ml-folder-meta">
 
-</tr>
+                    <span>
 
+                        <i class="fa-regular fa-file-lines"></i>
 
-<tr>
+                        <?= $totalMaterials ?>
 
-<th>
-Folder
-</th>
+                        <?= $totalMaterials === 1
+                            ? 'Material'
+                            : 'Materials' ?>
 
-<td>
+                    </span>
 
-<?php
+                    <?php if ($totalVideos > 0) { ?>
 
-echo htmlspecialchars(
-    $row['folder_name']
-);
+                        <span>
 
-?>
+                            <i class="fa-solid fa-video"></i>
 
-</td>
+                            <?= $totalVideos ?>
 
-</tr>
+                            <?= $totalVideos === 1
+                                ? 'Video'
+                                : 'Videos' ?>
 
+                        </span>
 
-<tr>
+                    <?php } ?>
 
-<th>
-Uploaded
-</th>
+                </div>
 
-<td>
+            </div>
 
-<?php
+        </section>
 
-echo !empty($row['created_at'])
+        <!-- =========================================
+             MATERIAL SEARCH
+        ========================================== -->
 
-? date(
-    "d M Y",
-    strtotime(
-        $row['created_at']
-    )
-)
+        <?php if ($totalMaterials > 1) { ?>
 
-: "-";
+            <div
+                class="ml-search"
+                id="mlSearchBox"
+                hidden
+            >
 
-?>
+                <i class="fa-solid fa-magnifying-glass"></i>
 
-</td>
+                <input
 
-</tr>
+                    type="search"
 
+                    id="mlSearchInput"
 
-</table>
+                    placeholder="Search materials"
 
+                    aria-label="Search materials"
 
-<div class="d-flex flex-wrap gap-2 mt-3">
+                    autocomplete="off"
 
+                    spellcheck="false"
+                >
 
-<!--=========================================
-ORIGINAL DOWNLOAD
+                <button
 
-IMPORTANT:
-download attribute रखा गया है।
+                    type="button"
 
-इसलिए browser/App का original
-download behavior नहीं बदलेगा।
-=========================================-->
+                    class="ml-clear-search"
 
-<a
+                    id="mlClearSearch"
 
-href="../../uploads/study/<?php echo urlencode($row['file_name']); ?>"
+                    aria-label="Clear search"
 
-download
+                    hidden
+                >
 
-class="btn btn-success material-download-btn">
+                    <i class="fa-solid fa-xmark"></i>
 
-<i class="fa-solid fa-download"></i>
+                </button>
 
-Download
+            </div>
 
-</a>
+        <?php } ?>
 
+        <!-- =========================================
+             SECTION HEADER
+        ========================================== -->
 
-<?php if(!empty($row['video_link'])){ ?>
+        <div class="ml-section-header">
 
+            <h2 class="ml-section-title">
 
-<a
+                Materials
 
-href="<?php echo htmlspecialchars($row['video_link']); ?>"
+            </h2>
 
-target="_blank"
+            <span
 
-class="btn btn-danger">
+                class="ml-section-count"
 
-<i class="fa-brands fa-youtube"></i>
+                id="mlSectionCount"
 
-Watch Video
+                aria-live="polite"
+            >
 
-</a>
+                <?= $totalMaterials ?>
 
+                <?= $totalMaterials === 1
+                    ? 'file'
+                    : 'files' ?>
 
-<?php } ?>
+            </span>
 
+        </div>
 
-</div>
+        <!-- =========================================
+             MATERIAL GRID
+        ========================================== -->
 
+        <div class="ml-material-grid">
 
-</div>
+            <?php if (empty($materials)) { ?>
 
-</div>
+                <div class="ml-empty">
 
-</div>
+                    <div class="ml-empty-icon">
 
+                        <i class="fa-regular fa-folder-open"></i>
 
-<?php
+                    </div>
 
-}
+                    <h3 class="ml-empty-title">
 
-}
+                        No Study Material Available
 
-?>
+                    </h3>
 
+                    <p class="ml-empty-message">
 
-</div>
+                        New materials will appear here.
 
+                    </p>
 
-<hr class="mt-4">
+                </div>
 
+            <?php } else { ?>
 
-<div class="text-center">
+                <?php foreach ($materials as $row) {
 
+                    $title = (string)($row['title'] ?? '');
 
-<a
+                    $description = trim(
+                        (string)($row['description'] ?? '')
+                    );
 
-href="folders.php?subject=<?php echo urlencode($subject); ?>"
+                    $fileName =
+                        (string)($row['file_name'] ?? '');
 
-class="btn btn-secondary">
+                    /*
+                       Original download URL preserved.
+                    */
 
-<i class="fa-solid fa-arrow-left"></i>
+                    $downloadUrl =
+                        "../../uploads/study/" .
+                        urlencode($fileName);
 
-Back to Folders
+                    $fileSize =
+                        pjmcMaterialFileSize($fileName);
 
-</a>
+                    $videoUrl =
+                        pjmcMaterialVideoUrl(
+                            $row['video_link'] ?? ''
+                        );
 
+                    $timestamp = !empty($row['created_at'])
+                        ? strtotime($row['created_at'])
+                        : false;
 
-</div>
+                    $uploadedDate = $timestamp
+                        ? date("d M Y", $timestamp)
+                        : '';
 
+                ?>
 
-</div>
+                    <!-- MATERIAL CARD -->
 
+                    <article
 
-<!--=========================================
-PREMIUM DOWNLOAD POPUP
-=========================================-->
+                        class="material-card"
 
-<div id="materialDownloadOverlay">
+                        data-search="<?= pjmcMaterialEscape(
+                            $title . ' ' .
+                            $description . ' ' .
+                            $fileName
+                        ) ?>"
+                    >
 
+                        <div class="ml-document-heading">
 
-<div class="material-download-popup">
+                            <!-- REALISTIC PDF ICON -->
 
+                            <div
+                                class="ml-pdf-art"
+                                aria-hidden="true"
+                            >
 
-<!-- CLOSE -->
+                                <svg viewBox="0 0 65 80">
 
-<button
+                                    <!-- BACK PAGE -->
 
-type="button"
+                                    <path
 
-class="material-popup-close"
+                                        d="M12 7
+                                           H42
+                                           L58 23
+                                           V73
+                                           Q58 77 54 77
+                                           H12
+                                           Q8 77 8 73
+                                           V11
+                                           Q8 7 12 7Z"
 
-id="materialPopupClose"
+                                        fill="#c9d3e1"
+                                    />
 
-aria-label="Close">
+                                    <!-- FRONT PAGE -->
 
-<i class="fa-solid fa-xmark"></i>
+                                    <path
 
-</button>
+                                        d="M9 3
+                                           H40
+                                           L55 18
+                                           V69
+                                           Q55 74 50 74
+                                           H9
+                                           Q4 74 4 69
+                                           V8
+                                           Q4 3 9 3Z"
 
+                                        fill="#fbfcff"
 
-<!-- TOP LINE -->
+                                        stroke="#cdd6e3"
+                                    />
 
-<div class="popup-top-line"></div>
+                                    <!-- FOLDED CORNER -->
 
+                                    <path
 
-<!-- ICON -->
+                                        d="M40 3
+                                           V15
+                                           Q40 18 43 18
+                                           H55Z"
 
-<div class="material-popup-icon">
+                                        fill="#d7e0ed"
+                                    />
 
-<i class="fa-solid fa-file-pdf"></i>
+                                    <!-- DOCUMENT LINES -->
 
-</div>
+                                    <path
 
+                                        d="M13 25 H39
+                                           M13 31 H45
+                                           M13 37 H35"
 
-<!-- TITLE -->
+                                        stroke="#b1bfd2"
 
-<div class="material-popup-title" id="downloadTitle">
+                                        stroke-width="2.3"
 
-Material Download हो रहा है
+                                        stroke-linecap="round"
+                                    />
 
-</div>
+                                    <!-- PDF LABEL SHADOW -->
 
+                                    <rect
 
-<!-- MESSAGE -->
+                                        x="10"
 
-<div class="material-popup-message" id="downloadMessage">
+                                        y="47"
 
-Download पूरा होने तक कृपया इस पेज को बंद न करें।
+                                        width="49"
 
-</div>
+                                        height="23"
 
+                                        rx="5"
 
-<!-- PREMIUM CIRCULAR REAL-TIME PROGRESS -->
+                                        fill="#9d2c38"
 
-<div class="circular-loader" id="circularLoader">
+                                        opacity=".25"
+                                    />
 
-<svg class="progress-ring" viewBox="0 0 142 142" aria-hidden="true">
+                                    <!-- PDF LABEL -->
 
-<defs>
+                                    <rect
 
-<linearGradient id="downloadGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                                        x="7"
 
-<stop offset="0%" stop-color="#0d6efd"></stop>
+                                        y="44"
 
-<stop offset="55%" stop-color="#4f46e5"></stop>
+                                        width="51"
 
-<stop offset="100%" stop-color="#8b5cf6"></stop>
+                                        height="23"
 
-</linearGradient>
+                                        rx="5"
 
-</defs>
+                                        fill="#d44955"
+                                    />
 
-<circle
-class="progress-ring-track"
-cx="71"
-cy="71"
-r="62"
-></circle>
+                                    <path
 
-<circle
-class="progress-ring-glow"
-id="progressRingGlow"
-cx="71"
-cy="71"
-r="62"
-></circle>
+                                        d="M12 46 H53"
 
-<circle
-class="progress-ring-value"
-id="progressRingValue"
-cx="71"
-cy="71"
-r="62"
-></circle>
+                                        stroke="#ffffff"
 
-</svg>
+                                        opacity=".35"
 
-<div class="loader-center">
+                                        stroke-linecap="round"
+                                    />
 
-<div class="progress-success-icon" id="progressSuccessIcon">
-<i class="fa-solid fa-check"></i>
-</div>
+                                    <text
 
-<div class="progress-percent" id="progressPercent">0%</div>
+                                        x="32.5"
 
-<div class="progress-unit" id="progressUnit">Downloading</div>
+                                        y="59.5"
 
-<div class="progress-file-size" id="progressFileSize">Preparing...</div>
+                                        text-anchor="middle"
 
-</div>
+                                        fill="#ffffff"
 
-</div>
+                                        font-size="13"
 
+                                        font-family="Arial,sans-serif"
 
-<!--=====================================
-WARNING
-======================================-->
+                                        font-weight="bold"
+                                    >
+
+                                        PDF
+
+                                    </text>
+
+                                </svg>
+
+                            </div>
+
+                            <!-- DOCUMENT INFORMATION -->
+
+                            <div class="ml-document-info">
+
+                                <h3 class="ml-document-title">
+
+                                    <?= pjmcMaterialEscape($title) ?>
+
+                                </h3>
+
+                                <div class="ml-document-meta">
+
+                                    <?php if ($uploadedDate !== '') { ?>
+
+                                        <span>
+
+                                            <i class="fa-regular fa-calendar"></i>
+
+                                            <?= pjmcMaterialEscape(
+                                                $uploadedDate
+                                            ) ?>
+
+                                        </span>
+
+                                    <?php } ?>
+
+                                    <?php if ($fileSize !== '') { ?>
+
+                                        <span>
+
+                                            <i class="fa-regular fa-file"></i>
+
+                                            <?= pjmcMaterialEscape(
+                                                $fileSize
+                                            ) ?>
+
+                                        </span>
+
+                                    <?php } ?>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                        <!-- MATERIAL DESCRIPTION -->
+
+                        <?php if ($description !== '') { ?>
+
+                            <p class="ml-document-description"><?= pjmcMaterialEscape($description) ?></p>
+
+                        <?php } ?>
+
+                        <!-- =================================
+                             ORIGINAL DOWNLOAD ACTION
+                        ================================== -->
+
+                        <div class="ml-actions">
+
+                            <a
+
+                                href="<?= pjmcMaterialEscape(
+                                    $downloadUrl
+                                ) ?>"
+
+                                download
+
+                                class="ml-action ml-download material-download-btn"
+
+                                data-title="<?= pjmcMaterialEscape(
+                                    $title
+                                ) ?>"
+
+                                data-filename="<?= pjmcMaterialEscape(
+                                    $fileName
+                                ) ?>"
+
+                                data-filesize="<?= pjmcMaterialEscape(
+                                    $fileSize
+                                ) ?>"
+                            >
+
+                                <i class="fa-solid fa-download"></i>
+
+                                Download
+
+                            </a>
+
+                            <!-- OPTIONAL VIDEO -->
+
+                            <?php if ($videoUrl !== '') { ?>
+
+                                <a
+
+                                    href="<?= pjmcMaterialEscape(
+                                        $videoUrl
+                                    ) ?>"
+
+                                    target="_blank"
+
+                                    rel="noopener noreferrer"
+
+                                    class="ml-action ml-watch"
+                                >
+
+                                    <i class="fa-brands fa-youtube"></i>
+
+                                    Watch Video
+
+                                </a>
+
+                            <?php } ?>
+
+                        </div>
+
+                    </article>
+
+                <?php } ?>
+
+                <!-- SEARCH EMPTY STATE -->
+
+                <div
+
+                    class="ml-empty"
+
+                    id="mlSearchEmpty"
+
+                    role="status"
+
+                    hidden
+                >
+
+                    <div class="ml-empty-icon">
+
+                        <i class="fa-solid fa-magnifying-glass"></i>
+
+                    </div>
+
+                    <h3 class="ml-empty-title">
+
+                        No materials found
+
+                    </h3>
+
+                    <p class="ml-empty-message">
+
+                        Try another search.
+
+                    </p>
+
+                </div>
+
+            <?php } ?>
+
+        </div>
+
+        <!-- BACK TO FOLDERS -->
+
+        <div class="ml-bottom-back">
+
+            <a
+
+                href="folders.php?subject=<?= urlencode($subject) ?>"
+
+                class="ml-back-link"
+            >
+
+                <i class="fa-solid fa-arrow-left"></i>
+
+                Back to Folders
+
+            </a>
+
+        </div>
+
+    </div>
+
+</main>
+
+<!-- ==================================================
+     PREMIUM DOWNLOAD POPUP
+=================================================== -->
 
 <div
 
-class="material-popup-warning"
+    id="materialDownloadOverlay"
 
-id="downloadWarning">
+    role="dialog"
 
+    aria-modal="true"
 
-<div>
+    aria-labelledby="downloadTitle"
 
-<i class="fa-solid fa-triangle-exclamation"></i>
+    aria-describedby="downloadMessage"
 
-कृपया बार-बार Download पर क्लिक न करें।
+    hidden
+>
+
+    <div class="material-download-popup">
+
+        <!-- CLOSE BUTTON -->
+
+        <button
+
+            type="button"
+
+            class="material-popup-close"
+
+            id="materialPopupClose"
+
+            aria-label="Close"
+        >
+
+            <i class="fa-solid fa-xmark"></i>
+
+        </button>
+
+        <!-- =========================================
+             PREMIUM DOWNLOAD LOADER
+        ========================================== -->
+
+        <div
+
+            class="circular-loader"
+
+            id="circularLoader"
+
+            aria-hidden="true"
+        >
+
+            <svg
+
+                class="progress-ring"
+
+                viewBox="0 0 142 142"
+            >
+
+                <defs>
+
+                    <linearGradient
+
+                        id="downloadGradient"
+
+                        x1="0%"
+
+                        y1="0%"
+
+                        x2="100%"
+
+                        y2="100%"
+                    >
+
+                        <stop
+
+                            offset="0%"
+
+                            stop-color="<?= $themeLight ?>"
+                        />
+
+                        <stop
+
+                            offset="100%"
+
+                            stop-color="<?= $themeColor ?>"
+                        />
+
+                    </linearGradient>
+
+                </defs>
+
+                <circle
+
+                    class="progress-ring-track"
+
+                    cx="71"
+
+                    cy="71"
+
+                    r="62"
+                />
+
+                <circle
+
+                    class="progress-ring-value"
+
+                    id="progressRingValue"
+
+                    cx="71"
+
+                    cy="71"
+
+                    r="62"
+                />
+
+            </svg>
+
+            <!-- DOWNLOAD SYMBOL -->
+
+            <div class="loader-center">
+
+                <div class="ml-download-symbol">
+
+                    <svg
+
+                        viewBox="0 0 64 64"
+
+                        fill="none"
+
+                        stroke="currentColor"
+
+                        stroke-width="4.5"
+
+                        stroke-linecap="round"
+
+                        stroke-linejoin="round"
+                    >
+
+                        <g class="ml-download-arrow">
+
+                            <path d="M32 9 V39"/>
+
+                            <path d="M20 27 L32 39 L44 27"/>
+
+                        </g>
+
+                        <path d="M12 44 V50
+                                 Q12 54 16 54
+                                 H48
+                                 Q52 54 52 50
+                                 V44"/>
+
+                    </svg>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- =========================================
+             DOWNLOAD STATUS
+        ========================================== -->
+
+        <h2
+
+            class="material-popup-title"
+
+            id="downloadTitle"
+
+            aria-live="polite"
+        >
+
+            Download requested
+
+        </h2>
+
+        <div
+
+            class="ml-popup-filename"
+
+            id="mlPopupFileName"
+        ></div>
+
+        <div
+
+            class="ml-popup-filesize"
+
+            id="mlPopupFileSize"
+
+            hidden
+        ></div>
+
+        <p
+
+            class="material-popup-message"
+
+            id="downloadMessage"
+        >
+
+            PDF खुलने तक कृपया प्रतीक्षा करें।
+
+        </p>
+
+        <!-- DOWNLOAD WARNING -->
+
+        <div class="material-popup-warning">
+
+            <i class="fa-solid fa-circle-info"></i>
+
+            कृपया बार-बार Download पर क्लिक न करें।
+
+        </div>
+
+        <!-- OK BUTTON -->
+
+        <button
+
+            type="button"
+
+            class="material-popup-ok"
+
+            id="materialPopupOk"
+        >
+
+            OK
+
+        </button>
+
+    </div>
 
 </div>
 
-
-<div style="margin-top:6px;">
-
-<i class="fa-solid fa-rotate"></i>
-
-कृपया पेज को Reload या App से Exit न करें।
-
-</div>
-
-
-</div>
-
-
-<!--=====================================
-OK BUTTON
-======================================-->
-
-<button
-
-type="button"
-
-class="material-popup-ok"
-
-id="materialPopupOk">
-
-<i class="fa-solid fa-check me-2"></i>
-
-OK
-
-</button>
-
-
-</div>
-
-</div>
-
+<!-- BOOTSTRAP -->
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
+<!-- ==================================================
+     LOCAL MATERIAL SEARCH
+=================================================== -->
 
 <script>
 
-/*=========================================
-CARD HOVER EFFECT
-=========================================*/
+(function () {
 
-document.querySelectorAll(
-    ".material-card"
-).forEach(function(card){
+    "use strict";
 
+    const root =
+        document.getElementById("pjmcMaterialLibrary");
 
-    card.addEventListener(
-        "mouseenter",
-        function(){
-
-            this.style.boxShadow =
-                "0 10px 25px rgba(13,110,253,.20)";
-
-        }
-    );
-
-
-    card.addEventListener(
-        "mouseleave",
-        function(){
-
-            this.style.boxShadow =
-                "0 5px 15px rgba(0,0,0,.08)";
-
-        }
-    );
-
-
-});
-
-
-/*=========================================
-NATIVE DOWNLOAD POPUP
-=========================================*/
-
-(function(){
-
-const overlay=document.getElementById("materialDownloadOverlay");
-const closeButton=document.getElementById("materialPopupClose");
-const okButton=document.getElementById("materialPopupOk");
-const downloadButtons=document.querySelectorAll(".material-download-btn");
-const progressRing=document.getElementById("progressRingValue");
-const progressGlow=document.getElementById("progressRingGlow");
-const progressPercent=document.getElementById("progressPercent");
-const progressUnit=document.getElementById("progressUnit");
-const progressFileSize=document.getElementById("progressFileSize");
-const successIcon=document.getElementById("progressSuccessIcon");
-const downloadTitle=document.getElementById("downloadTitle");
-const downloadMessage=document.getElementById("downloadMessage");
-
-let popupOpen=false;
-let statusTimer=null;
-const CIRCUMFERENCE=389.56;
-
-function resetPopup(){
-    if(statusTimer){
-        clearTimeout(statusTimer);
-        statusTimer=null;
+    if (!root) {
+        return;
     }
 
-    progressRing.style.strokeDashoffset="275";
-    progressGlow.style.strokeDashoffset="275";
-    progressRing.style.transition="none";
-    progressGlow.style.transition="none";
+    const searchBox =
+        document.getElementById("mlSearchBox");
 
-    progressPercent.textContent="↓";
-    progressPercent.style.display="block";
-    progressPercent.style.fontSize="30px";
-    progressPercent.style.color="#0d6efd";
+    const searchInput =
+        document.getElementById("mlSearchInput");
 
-    progressUnit.textContent="Starting";
-    progressFileSize.textContent="Download शुरू किया जा रहा है...";
+    const clearButton =
+        document.getElementById("mlClearSearch");
 
-    successIcon.style.display="none";
-    downloadTitle.textContent="Material Download हो रहा है";
-    downloadMessage.textContent="आपके App/Browser का original download system इस्तेमाल किया जा रहा है।";
+    const searchEmpty =
+        document.getElementById("mlSearchEmpty");
 
-    closeButton.style.display="flex";
-    okButton.style.display="none";
-}
+    const sectionCount =
+        document.getElementById("mlSectionCount");
 
-function showStarted(){
-    progressRing.style.transition="stroke-dashoffset .55s ease";
-    progressGlow.style.transition="stroke-dashoffset .55s ease";
-    progressRing.style.strokeDashoffset="90";
-    progressGlow.style.strokeDashoffset="90";
+    const cards = Array.from(
 
-    progressPercent.textContent="✓";
-    progressPercent.style.fontSize="30px";
-    progressPercent.style.color="#16a34a";
-    progressUnit.textContent="Download Started";
-    progressFileSize.textContent="स्क्रीन पर कही भी टच न करें...";
+        root.querySelectorAll(".material-card")
+    );
 
-    downloadTitle.textContent="Download Started";
-    downloadMessage.textContent="PDF खुलने तक कृपया प्रतीक्षा करें...";
+    if (!searchBox || !searchInput) {
+        return;
+    }
 
-    statusTimer=setTimeout(function(){
-        closeButton.style.display="none";
-        okButton.style.display="block";
-    },1800);
-}
+    /* NORMALIZE SEARCH TEXT */
 
-function openPopup(){
-    resetPopup();
-    overlay.style.display="flex";
-    document.body.style.overflow="hidden";
-    popupOpen=true;
+    function normalize(value) {
 
-    setTimeout(function(){
-        if(popupOpen){
-            showStarted();
+        return String(value || "")
+
+            .normalize("NFKC")
+
+            .toLocaleLowerCase()
+
+            .trim();
+    }
+
+    const searchIndex = cards.map(function (card) {
+
+        return {
+
+            element: card,
+
+            text: normalize(
+                card.dataset.search
+            )
+        };
+    });
+
+    /* FILTER MATERIALS */
+
+    function filterMaterials() {
+
+        const query =
+            normalize(searchInput.value);
+
+        const words = query
+            ? query.split(/\s+/)
+            : [];
+
+        let visibleCount = 0;
+
+        searchIndex.forEach(function (item) {
+
+            const matches =
+                words.every(function (word) {
+
+                    return item.text.includes(word);
+                });
+
+            item.element.hidden = !matches;
+
+            if (matches) {
+                visibleCount++;
+            }
+        });
+
+        if (clearButton) {
+
+            clearButton.hidden =
+                searchInput.value.length === 0;
         }
-    },250);
-}
 
-downloadButtons.forEach(function(button){
+        if (searchEmpty) {
 
-    button.addEventListener("click",function(){
+            searchEmpty.hidden =
+                visibleCount !== 0;
+        }
 
-        /*
-         * IMPORTANT:
-         * preventDefault() नहीं लगाया गया है।
-         * इसलिए original <a href="..." download>
-         * behavior पूरी तरह active रहेगा।
-         * इससे Android App/WebView का पुराना
-         * PDF/download handling नहीं टूटेगा।
-         */
+        if (sectionCount) {
 
-        if(popupOpen){
+            sectionCount.textContent =
+
+                visibleCount +
+
+                (
+                    visibleCount === 1
+                        ? " file"
+                        : " files"
+                );
+        }
+    }
+
+    /* SEARCH EVENTS */
+
+    searchBox.hidden = false;
+
+    searchInput.addEventListener(
+        "input",
+        filterMaterials
+    );
+
+    searchInput.addEventListener(
+
+        "keydown",
+
+        function (event) {
+
+            if (event.key === "Escape") {
+
+                searchInput.value = "";
+
+                filterMaterials();
+            }
+
+            if (event.key === "Enter") {
+
+                event.preventDefault();
+
+                searchInput.blur();
+            }
+        }
+    );
+
+    if (clearButton) {
+
+        clearButton.addEventListener(
+
+            "click",
+
+            function () {
+
+                searchInput.value = "";
+
+                filterMaterials();
+
+                searchInput.focus();
+            }
+        );
+    }
+
+    window.addEventListener(
+        "pageshow",
+        filterMaterials
+    );
+
+    filterMaterials();
+
+})();
+
+</script>
+
+<!-- ==================================================
+     ORIGINAL NATIVE DOWNLOAD INTEGRATION
+
+     First download click remains untouched.
+     No fetch / blob / AJAX download replacement.
+=================================================== -->
+
+<script>
+
+(function () {
+
+    "use strict";
+
+    const root =
+        document.getElementById("pjmcMaterialLibrary");
+
+    const overlay =
+        document.getElementById("materialDownloadOverlay");
+
+    const closeButton =
+        document.getElementById("materialPopupClose");
+
+    const okButton =
+        document.getElementById("materialPopupOk");
+
+    const fileNameElement =
+        document.getElementById("mlPopupFileName");
+
+    const fileSizeElement =
+        document.getElementById("mlPopupFileSize");
+
+    const downloadButtons =
+        document.querySelectorAll(".material-download-btn");
+
+    if (!overlay || !closeButton || !okButton) {
+        return;
+    }
+
+    let popupOpen = false;
+
+    let closeTimer = null;
+
+    let lastFocused = null;
+
+    const reducedMotion = window.matchMedia(
+
+        "(prefers-reduced-motion: reduce)"
+    );
+
+    /* ================================================
+       OPEN DOWNLOAD POPUP
+    ================================================ */
+
+    function openPopup(button) {
+
+        if (popupOpen) {
             return;
         }
 
-        openPopup();
+        if (closeTimer !== null) {
+
+            clearTimeout(closeTimer);
+
+            closeTimer = null;
+        }
+
+        lastFocused = button;
+
+        popupOpen = true;
+
+        const fileName =
+            button.dataset.filename ||
+            button.dataset.title ||
+            "";
+
+        const fileSize =
+            button.dataset.filesize || "";
+
+        fileNameElement.textContent = fileName;
+
+        fileSizeElement.textContent = fileSize;
+
+        fileSizeElement.hidden =
+            fileSize === "";
+
+        overlay.hidden = false;
+
+        document.body.classList.add(
+            "ml-popup-open"
+        );
+
+        requestAnimationFrame(function () {
+
+            if (popupOpen) {
+
+                overlay.classList.add(
+                    "ml-visible"
+                );
+
+                /*
+                   Delay disabling background interaction
+                   until the original anchor click has
+                   completed its default action.
+                */
+
+                if (root && "inert" in root) {
+
+                    root.inert = true;
+                }
+
+                try {
+
+                    okButton.focus({
+                        preventScroll: true
+                    });
+
+                } catch (error) {
+
+                    okButton.focus();
+                }
+            }
+        });
+    }
+
+    /* ================================================
+       CLOSE DOWNLOAD POPUP
+    ================================================ */
+
+    function closePopup(immediate = false) {
+
+        if (closeTimer !== null) {
+
+            clearTimeout(closeTimer);
+
+            closeTimer = null;
+        }
+
+        popupOpen = false;
+
+        overlay.classList.remove(
+            "ml-visible"
+        );
+
+        document.body.classList.remove(
+            "ml-popup-open"
+        );
+
+        if (root && "inert" in root) {
+
+            root.inert = false;
+        }
+
+        if (immediate || reducedMotion.matches) {
+
+            overlay.hidden = true;
+
+        } else {
+
+            closeTimer = setTimeout(function () {
+
+                closeTimer = null;
+
+                if (!popupOpen) {
+
+                    overlay.hidden = true;
+                }
+
+            }, 240);
+        }
+
+        if (
+            !immediate &&
+            lastFocused &&
+            lastFocused.isConnected
+        ) {
+
+            try {
+
+                lastFocused.focus({
+                    preventScroll: true
+                });
+
+            } catch (error) {
+
+                lastFocused.focus();
+            }
+        }
+    }
+
+    /* ================================================
+       ORIGINAL DOWNLOAD CLICK
+
+       No preventDefault() on the first valid click.
+
+       Android WebView and browser retain the
+       existing <a href="..." download> behavior.
+    ================================================ */
+
+    downloadButtons.forEach(function (button) {
+
+        button.addEventListener(
+
+            "click",
+
+            function (event) {
+
+                if (
+
+                    event.defaultPrevented ||
+
+                    event.ctrlKey ||
+
+                    event.metaKey ||
+
+                    event.shiftKey ||
+
+                    event.altKey ||
+
+                    (
+                        typeof event.button === "number" &&
+                        event.button !== 0
+                    )
+
+                ) {
+
+                    return;
+                }
+
+                /*
+                   Block accidental duplicate requests
+                   while the popup is already open.
+                */
+
+                if (popupOpen) {
+
+                    event.preventDefault();
+
+                    return;
+                }
+
+                /*
+                   Original download action continues.
+                */
+
+                openPopup(button);
+            }
+        );
     });
 
-});
+    /* ================================================
+       POPUP BUTTONS
+    ================================================ */
 
-okButton.addEventListener("click",function(){
-    closePopup();
-});
+    closeButton.addEventListener(
 
-closeButton.addEventListener("click",function(){
-    closePopup();
-});
+        "click",
 
-overlay.addEventListener("click",function(event){
-    if(event.target===overlay){
+        function () {
+
+            closePopup();
+        }
+    );
+
+    okButton.addEventListener(
+
+        "click",
+
+        function () {
+
+            closePopup();
+        }
+    );
+
+    /* BACKGROUND CLOSE */
+
+    overlay.addEventListener(
+
+        "click",
+
+        function (event) {
+
+            if (event.target === overlay) {
+
+                closePopup();
+            }
+        }
+    );
+
+    /* ================================================
+       KEYBOARD HANDLING
+    ================================================ */
+
+    document.addEventListener(
+
+        "keydown",
+
+        function (event) {
+
+            if (!popupOpen) {
+                return;
+            }
+
+            if (event.key === "Escape") {
+
+                event.preventDefault();
+
+                closePopup();
+
+                return;
+            }
+
+            /* Keep keyboard focus inside the popup. */
+
+            if (event.key === "Tab") {
+
+                const active =
+                    document.activeElement;
+
+                if (event.shiftKey) {
+
+                    if (
+                        active === closeButton ||
+                        !overlay.contains(active)
+                    ) {
+
+                        event.preventDefault();
+
+                        okButton.focus();
+                    }
+
+                } else {
+
+                    if (
+                        active === okButton ||
+                        !overlay.contains(active)
+                    ) {
+
+                        event.preventDefault();
+
+                        closeButton.focus();
+                    }
+                }
+            }
+        }
+    );
+
+    /* ================================================
+       OPTIONAL ANDROID BACK SUPPORT
+
+       Native integration can call this function.
+    ================================================ */
+
+    window.PJMCMaterialHandleBack = function () {
+
+        if (!popupOpen) {
+
+            return false;
+        }
+
         closePopup();
-    }
-});
 
-document.addEventListener("keydown",function(event){
-    if(event.key==="Escape" && popupOpen){
-        closePopup();
-    }
-});
+        return true;
+    };
 
-function closePopup(){
+    /* ================================================
+       RESET WHEN RETURNING TO THE PAGE
+    ================================================ */
 
-    if(statusTimer){
-        clearTimeout(statusTimer);
-        statusTimer=null;
-    }
+    window.addEventListener(
 
-    overlay.style.display="none";
-    document.body.style.overflow="";
-    popupOpen=false;
-    resetPopup();
-}
+        "pagehide",
+
+        function () {
+
+            if (popupOpen || closeTimer !== null) {
+
+                closePopup(true);
+            }
+        }
+    );
+
+    window.addEventListener(
+
+        "pageshow",
+
+        function (event) {
+
+            if (
+                event.persisted &&
+                (popupOpen || closeTimer !== null)
+            ) {
+
+                closePopup(true);
+            }
+        }
+    );
 
 })();
+
 </script>
 
-
-<!-- Common Fixed Bottom Navigation -->
+<!-- ==================================================
+     PJMC COMMON BOTTOM NAVIGATION
+=================================================== -->
 
 <?php
 
@@ -1374,9 +3204,9 @@ require_once __DIR__ . '/../bottom_nav.php';
 
 ?>
 
+<!-- EXISTING GLOBAL LANGUAGE ENGINE -->
 
 <script src="/student/global-language.js"></script>
-
 
 </body>
 

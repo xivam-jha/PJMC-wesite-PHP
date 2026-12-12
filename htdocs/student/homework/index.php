@@ -1,143 +1,281 @@
 <?php
 
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+ini_set('display_errors', 0);
+ini_set('display_startup_errors', 0);
 
 /*
 =========================================================
 PJMC STUDENT ERP
-Homework
+Premium Digital Homework Diary
 
-File:
-student/homework/index.php
+File: student/homework/index.php
 =========================================================
 */
 
-/*
-=========================================================
-STUDENT SESSION
-=========================================================
-*/
+/* =====================================================
+   STUDENT SESSION
+===================================================== */
 
 if (session_status() === PHP_SESSION_NONE) {
-
     session_name('PJMC_STUDENT_SESSION');
-
     session_start();
 }
 
-
-/*
-=========================================================
-LOGIN CHECK
-=========================================================
-*/
-
 if (!isset($_SESSION['student_id'])) {
-
     header("Location: ../login.php");
     exit;
 }
 
-
-/*
-=========================================================
-DATABASE
-=========================================================
-*/
-
 require_once("../../config.php");
 
+$studentId = (int) $_SESSION['student_id'];
 
-/*
-=========================================================
-STUDENT
-=========================================================
-*/
-
-$studentId = (int)$_SESSION['student_id'];
-
+/* =====================================================
+   STUDENT DETAILS
+===================================================== */
 
 $stmt = $conn->prepare("
-    SELECT
-        class,
-        student_name
+    SELECT class, student_name
     FROM students
     WHERE id = ?
     LIMIT 1
 ");
 
+$stmt->execute([$studentId]);
 
-$stmt->execute([
-    $studentId
-]);
-
-
-$student = $stmt->fetch(
-    PDO::FETCH_ASSOC
-);
-
+$student = $stmt->fetch(PDO::FETCH_ASSOC);
 
 if (!$student) {
-
+    $_SESSION = [];
     session_destroy();
 
     header("Location: ../login.php");
     exit;
 }
 
+$class = trim((string)$student['class']);
 
-$class = trim(
-    (string)$student['class']
-);
+$studentName = (string)$student['student_name'];
 
+/* =====================================================
+   HTML ESCAPE
+===================================================== */
 
-/*
-=========================================================
-SUBJECTS
-=========================================================
-*/
+function pjmcHomeworkEscape($value) {
+
+    return htmlspecialchars(
+        (string)$value,
+        ENT_QUOTES | ENT_SUBSTITUTE,
+        'UTF-8'
+    );
+}
+
+/* =====================================================
+   SUBJECT NOTEBOOK CONFIGURATION
+===================================================== */
 
 $subjects = [
 
-    "Mathematics",
-    "Science",
-    "Social Science",
-    "Other"
+    "Mathematics" => [
 
+        "color" => "#3269d2",
+        "light" => "#80aaff",
+        "dark"  => "#17418d",
+
+        "icon"  => "mathematics",
+
+        "formula" => "a² + b² = c²",
+
+        "message" => "Learn. Think. Solve.",
+
+        "search" => "गणित maths math"
+    ],
+
+    "Science" => [
+
+        "color" => "#168b78",
+        "light" => "#72d5b9",
+        "dark"  => "#075e51",
+
+        "icon"  => "science",
+
+        "formula" => "F = ma",
+
+        "message" => "Observe. Discover. Learn.",
+
+        "search" => "विज्ञान science"
+    ],
+
+    "Social Science" => [
+
+        "color" => "#537ca8",
+        "light" => "#9abfdf",
+        "dark"  => "#315477",
+
+        "icon"  => "social",
+
+        "formula" => "Our World",
+
+        "message" => "Understand the world.",
+
+        "search" => "सामाजिक विज्ञान समाज sst social"
+    ],
+
+    "Other" => [
+
+        "color" => "#9365c8",
+        "light" => "#c5a0ee",
+        "dark"  => "#633a9a",
+
+        "icon"  => "other",
+
+        "formula" => "Keep Learning",
+
+        "message" => "Small steps, great results.",
+
+        "search" => "अन्य other"
+    ]
 ];
 
+/* =====================================================
+   SUBJECT SVG ARTWORK
+===================================================== */
 
-$icons = [
+function pjmcHomeworkArtwork($type) {
 
-    "fa-square-root-variable",
-    "fa-flask",
-    "fa-earth-asia",
-    "fa-book"
+    $artworks = [
 
+        "mathematics" => '
+
+            <g fill="currentColor"
+               stroke="none"
+               font-family="Georgia,serif"
+               font-size="30"
+               font-weight="bold"
+               text-anchor="middle">
+
+                <text x="29" y="40">π</text>
+                <text x="72" y="40">√</text>
+                <text x="29" y="78">+</text>
+                <text x="72" y="78">×</text>
+
+            </g>
+
+            <path d="M50 12 V88 M12 49 H88"
+                  opacity=".28"
+                  stroke-width="1"/>
+
+        ',
+
+        "science" => '
+
+            <path d="M34 13 H66
+                     M40 13 V39
+                     L20 76
+                     Q14 89 29 90
+                     H71
+                     Q86 89 80 76
+                     L60 39 V13"/>
+
+            <path d="M29 61 H71"/>
+
+            <circle cx="40" cy="71" r="4"/>
+            <circle cx="60" cy="79" r="4"/>
+            <circle cx="52" cy="54" r="3"/>
+
+            <circle cx="49" cy="26" r="3"/>
+
+        ',
+
+        "social" => '
+
+            <circle cx="50" cy="50" r="35"/>
+
+            <ellipse cx="50" cy="50"
+                     rx="17" ry="35"/>
+
+            <path d="M15 50 H85
+                     M23 29 H77
+                     M23 71 H77
+                     M50 15 V85"/>
+
+        ',
+
+        "other" => '
+
+            <rect x="17"
+                  y="13"
+                  width="59"
+                  height="74"
+                  rx="6"/>
+
+            <path d="M29 31 H63
+                     M29 43 H63
+                     M29 55 H53
+                     M29 67 H45"/>
+
+            <path d="M52 72
+                     L78 46
+                     L89 57
+                     L63 83
+                     L48 87 Z"/>
+
+            <path d="M72 52 L83 63"/>
+
+        '
+    ];
+
+    return '
+
+        <svg
+            viewBox="0 0 100 100"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            focusable="false"
+        >
+
+            ' . ($artworks[$type] ?? '') . '
+
+        </svg>
+    ';
+}
+
+/* =====================================================
+   TOTAL HOMEWORK AND SUBJECT COUNTS
+
+   Existing multiple-class support preserved.
+
+   Example:
+   homework.class = 8,9,10
+   Student class = 8
+===================================================== */
+
+$subjectNames = array_keys($subjects);
+
+$countParts = [
+    "COUNT(*) AS total_homework"
 ];
 
+foreach ($subjectNames as $index => $subject) {
 
-/*
-=========================================================
-TOTAL HOMEWORK
+    $countParts[] = "
 
-IMPORTANT:
-Multiple class supported.
+        COUNT(
+            CASE
+                WHEN subject = ?
+                THEN 1
+            END
+        ) AS subject_" . $index;
+}
 
-Example:
+$countSql = "
 
-homework.class = 8,9,10
-
-Student class = 8
-
-यह homework student को दिखेगा।
-=========================================================
-*/
-
-$totalStmt = $conn->prepare("
-
-    SELECT COUNT(*)
+    SELECT " . implode(", ", $countParts) . "
 
     FROM homework
 
@@ -152,23 +290,46 @@ $totalStmt = $conn->prepare("
         )
 
     ) > 0
+";
 
-");
+$countStmt = $conn->prepare($countSql);
 
+$countParams = $subjectNames;
 
-$totalStmt->execute([
-    $class
-]);
+$countParams[] = $class;
 
+$countStmt->execute($countParams);
 
-$totalHomework =
-    (int)$totalStmt->fetchColumn();
+$countRow = $countStmt->fetch(PDO::FETCH_ASSOC);
+
+$totalHomework = (int)(
+    $countRow['total_homework'] ?? 0
+);
+
+$homeworkCounts = [];
+
+$availableSubjects = 0;
+
+foreach ($subjectNames as $index => $subject) {
+
+    $total = (int)(
+        $countRow['subject_' . $index] ?? 0
+    );
+
+    $homeworkCounts[$subject] = $total;
+
+    if ($total > 0) {
+        $availableSubjects++;
+    }
+}
+
+$totalSubjects = count($subjects);
 
 ?>
 
 <!DOCTYPE html>
 
-<html lang="en">
+<html lang="hi">
 
 <head>
 
@@ -176,1192 +337,3349 @@ $totalHomework =
 
 <meta
     name="viewport"
-    content="width=device-width,initial-scale=1"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
 >
 
-<title>
-    Homework
-</title>
+<meta name="theme-color" content="#edf1f7">
 
+<title>Homework | PJMC</title>
 
 <link
     href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
     rel="stylesheet"
 >
 
-
 <link
     rel="stylesheet"
     href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
 >
 
-
 <style>
 
-body{
+/* =====================================================
+   PJMC HOMEWORK THEME
+===================================================== */
 
-    background:#eef3fb;
+body {
 
+    margin:0;
+
+    background:#edf1f7;
+
+    font-family:
+        system-ui,
+        -apple-system,
+        "Segoe UI",
+        Arial,
+        sans-serif;
+
+    -webkit-tap-highlight-color:transparent;
 }
 
+#pjmcHomeworkDiary {
 
-/*=========================================================
-BANNER
-=========================================================*/
+    --hw-background:#edf1f7;
+    --hw-surface:#f4f7fc;
+    --hw-text:#26374e;
+    --hw-muted:#65758b;
+    --hw-blue:#3269d2;
 
-.banner{
+    --hw-shadow:
+        7px 7px 17px rgba(158,173,194,.32),
+        -7px -7px 17px rgba(255,255,255,.94);
+
+    --hw-inset:
+        inset 3px 3px 7px #dbe3ef,
+        inset -3px -3px 7px #ffffff;
+
+    min-height:100vh;
+
+    color:var(--hw-text);
+
+    padding-bottom:
+        calc(105px + env(safe-area-inset-bottom,0px));
+}
+
+#pjmcHomeworkDiary * {
+
+    box-sizing:border-box;
+}
+
+#pjmcHomeworkDiary [hidden] {
+
+    display:none!important;
+}
+
+/* =====================================================
+   STICKY HEADER
+===================================================== */
+
+.hw-header {
+
+    position:sticky;
+
+    top:0;
+
+    z-index:90;
+
+    background:rgba(237,241,247,.95);
+
+    backdrop-filter:blur(18px);
+
+    -webkit-backdrop-filter:blur(18px);
+
+    border-bottom:1px solid #fff;
+}
+
+.hw-header-inner {
+
+    display:flex;
+
+    align-items:center;
+
+    gap:14px;
+
+    max-width:1200px;
+
+    margin:auto;
+
+    padding:15px 22px;
+}
+
+.hw-back,
+.hw-header-icon {
+
+    display:grid;
+
+    place-items:center;
+
+    width:46px;
+
+    height:46px;
+
+    flex-shrink:0;
+
+    border-radius:15px;
+
+    background:var(--hw-surface);
+
+    color:var(--hw-blue);
+
+    border:1px solid #fff;
+
+    box-shadow:var(--hw-shadow);
+
+    text-decoration:none;
+}
+
+.hw-back:active {
+
+    transform:scale(.94);
+
+    box-shadow:var(--hw-inset);
+}
+
+.hw-header-info {
+
+    flex:1;
+
+    min-width:0;
+}
+
+.hw-header-title {
+
+    margin:0;
+
+    font-size:24px;
+
+    font-weight:800;
+
+    letter-spacing:-.5px;
+}
+
+.hw-student {
+
+    color:var(--hw-muted);
+
+    font-size:12px;
+
+    margin-top:4px;
+
+    overflow-wrap:anywhere;
+}
+
+/* =====================================================
+   MAIN CONTAINER
+===================================================== */
+
+.hw-container {
+
+    max-width:1200px;
+
+    margin:auto;
+
+    padding:24px 22px;
+}
+
+/* =====================================================
+   PREMIUM HOMEWORK SUMMARY
+===================================================== */
+
+.hw-summary {
 
     position:relative;
 
-    overflow:hidden;
+    display:flex;
 
-    background:
-    linear-gradient(
-        135deg,
-        #0d6efd,
-        #6610f2
-    );
+    align-items:center;
 
-    border-radius:22px;
+    gap:20px;
 
     padding:25px;
 
-    color:#fff;
+    margin-bottom:25px;
 
-    box-shadow:
-    0 10px 30px
-    rgba(13,110,253,.25);
+    border-radius:28px;
 
-    animation:
-    glow 2s infinite alternate;
-
-}
-
-
-.banner::before{
-
-    content:"";
-
-    position:absolute;
-
-    width:180px;
-
-    height:180px;
-
-    border-radius:50%;
-
-    right:-70px;
-
-    top:-100px;
+    border:1px solid #fff;
 
     background:
-    rgba(255,255,255,.10);
 
+        radial-gradient(
+            ellipse at 90% 35%,
+            rgba(128,170,255,.16),
+            transparent 65%
+        ),
+
+        linear-gradient(
+            145deg,
+            #fafcff,
+            #e8eef7
+        );
+
+    box-shadow:var(--hw-shadow);
+
+    overflow:hidden;
 }
 
+.hw-summary-info {
 
-.banner-content{
+    flex:1;
 
-    position:relative;
-
-    z-index:2;
-
+    min-width:0;
 }
 
+.hw-summary-label {
 
-@keyframes glow{
+    font-size:14px;
 
-    from{
+    font-weight:600;
 
-        box-shadow:
-        0 0 10px
-        rgba(13,110,253,.3);
-
-    }
-
-    to{
-
-        box-shadow:
-        0 0 28px
-        rgba(13,110,253,.65);
-
-    }
-
+    color:var(--hw-muted);
 }
 
+.hw-total {
 
-/*=========================================================
-SUBJECT CARD
-=========================================================*/
+    font-size:48px;
 
-.subject-card{
+    font-weight:850;
 
-    border:none;
+    line-height:1.2;
+
+    margin-top:5px;
+
+    color:#285ebc;
+
+    font-variant-numeric:tabular-nums;
+}
+
+.hw-summary-meta {
+
+    display:flex;
+
+    flex-wrap:wrap;
+
+    gap:7px;
+
+    margin-top:10px;
+
+    font-size:12px;
+
+    color:var(--hw-muted);
+}
+
+.hw-summary-meta i {
+
+    color:var(--hw-blue);
+}
+
+.hw-summary-art {
+
+    width:160px;
+
+    flex-shrink:0;
+}
+
+.hw-summary-art svg {
+
+    display:block;
+
+    width:100%;
+
+    height:auto;
+}
+
+/* =====================================================
+   RECENTLY OPENED
+===================================================== */
+
+.hw-recent-section {
+
+    margin-bottom:24px;
+}
+
+.hw-small-heading {
+
+    font-size:15px;
+
+    font-weight:750;
+
+    margin:0 0 12px;
+}
+
+.hw-recent-card {
+
+    display:flex;
+
+    align-items:center;
+
+    gap:13px;
+
+    min-width:0;
+
+    padding:13px;
 
     border-radius:20px;
 
-    box-shadow:
-    0 5px 20px
-    rgba(0,0,0,.08);
+    border:1px solid #fff;
 
-    transition:
-    .3s;
+    background:var(--hw-surface);
+
+    color:var(--hw-text);
+
+    box-shadow:var(--hw-shadow);
+
+    text-decoration:none;
+}
+
+.hw-recent-icon {
+
+    width:44px;
+
+    height:52px;
+
+    flex-shrink:0;
+
+    display:grid;
+
+    place-items:center;
+
+    border-radius:5px 9px 9px 5px;
+
+    color:#fff;
+
+    background:#3269d2;
+
+    box-shadow:
+        inset 5px 0 rgba(0,0,0,.13),
+        4px 4px 8px rgba(0,0,0,.12);
+}
+
+.hw-recent-info {
+
+    flex:1;
+
+    min-width:0;
+}
+
+.hw-recent-title {
+
+    font-size:15px;
+
+    font-weight:750;
+
+    overflow-wrap:anywhere;
+}
+
+.hw-recent-count {
+
+    font-size:12px;
+
+    color:var(--hw-muted);
+
+    margin-top:4px;
+}
+
+.hw-recent-arrow {
+
+    display:grid;
+
+    place-items:center;
+
+    width:35px;
+
+    height:35px;
+
+    border-radius:11px;
+
+    background:#e5ecf8;
+
+    color:var(--hw-blue);
+}
+
+/* =====================================================
+   COMPACT SUBJECT SEARCH
+===================================================== */
+
+.hw-search {
+
+    display:flex;
+
+    align-items:center;
+
+    gap:11px;
+
+    height:50px;
+
+    padding:0 15px;
+
+    margin-bottom:23px;
+
+    border-radius:16px;
+
+    background:#e9eef6;
+
+    border:1px solid #fff;
+
+    box-shadow:var(--hw-inset);
+
+    color:#74859d;
+}
+
+.hw-search:focus-within {
+
+    border-color:#98b9ee;
+}
+
+.hw-search input {
+
+    flex:1;
+
+    min-width:0;
+
+    height:100%;
+
+    border:0;
+
+    outline:0;
+
+    background:transparent;
+
+    color:var(--hw-text);
+
+    font-size:14px;
+}
+
+.hw-search input::-webkit-search-cancel-button {
+
+    display:none;
+}
+
+.hw-clear {
+
+    width:30px;
+
+    height:30px;
+
+    border:0;
+
+    border-radius:10px;
+
+    background:#dce5f1;
+
+    color:#52647c;
+
+    cursor:pointer;
+}
+
+/* =====================================================
+   SUBJECT SECTION
+===================================================== */
+
+.hw-section-heading {
+
+    display:flex;
+
+    align-items:center;
+
+    justify-content:space-between;
+
+    gap:10px;
+
+    margin-bottom:18px;
+}
+
+.hw-section-title {
+
+    margin:0;
+
+    font-size:21px;
+
+    font-weight:800;
+}
+
+.hw-section-count {
+
+    color:var(--hw-muted);
+
+    font-size:12px;
+}
+
+/* =====================================================
+   HOMEWORK NOTEBOOK GRID
+===================================================== */
+
+.hw-grid {
+
+    display:grid;
+
+    grid-template-columns:
+        repeat(4,minmax(0,1fr));
+
+    gap:22px;
+
+    align-items:stretch;
+}
+
+/* =====================================================
+   SUBJECT CARD
+===================================================== */
+
+.hw-subject {
+
+    position:relative;
+
+    isolation:isolate;
+
+    display:flex;
+
+    flex-direction:column;
+
+    min-width:0;
+
+    padding:15px;
+
+    border:1px solid #fff;
+
+    border-radius:25px;
+
+    background:
+
+        linear-gradient(
+            145deg,
+            #fafcff,
+            #edf2f8
+        );
+
+    color:var(--hw-text);
+
+    text-decoration:none;
+
+    box-shadow:var(--hw-shadow);
 
     cursor:pointer;
 
+    touch-action:manipulation;
+
+    transition:
+        transform .22s ease,
+        box-shadow .22s ease;
+
     overflow:hidden;
-
 }
 
+.hw-subject:active {
 
-.subject-card:hover{
-
-    transform:
-    translateY(-6px);
-
-    box-shadow:
-    0 15px 35px
-    rgba(13,110,253,.20);
-
+    transform:scale(.98);
 }
 
+/* =====================================================
+   NOTEBOOK SCENE
+===================================================== */
 
-/*=========================================================
-NEW BADGE
-=========================================================*/
+.hw-notebook-scene {
 
-.new-badge{
+    position:relative;
 
-    display:inline-flex;
+    display:flex;
 
     align-items:center;
+
+    justify-content:center;
+
+    height:190px;
+
+    margin-bottom:10px;
+
+    perspective:900px;
+
+    border-radius:17px;
+
+    background:
+
+        radial-gradient(
+            ellipse at center,
+            var(--book-glow),
+            transparent 73%
+        );
+}
+
+.hw-notebook-scene::after {
+
+    content:"";
+
+    position:absolute;
+
+    left:50%;
+
+    bottom:12px;
+
+    width:95px;
+
+    height:13px;
+
+    border-radius:50%;
+
+    background:var(--book-dark);
+
+    opacity:.15;
+
+    filter:blur(6px);
+
+    transform:translateX(-50%);
+
+    z-index:-1;
+}
+
+/* =====================================================
+   REALISTIC NOTEBOOK STRUCTURE
+===================================================== */
+
+.hw-notebook {
+
+    position:relative;
+
+    width:111px;
+
+    height:151px;
+
+    flex-shrink:0;
+
+    transform-style:preserve-3d;
+
+    transform:rotate(-6deg);
+
+    transition:
+        transform .34s cubic-bezier(.2,.75,.3,1);
+}
+
+/* BACK COVER */
+
+.hw-notebook-back {
+
+    position:absolute;
+
+    inset:5px -5px -5px 1px;
+
+    border-radius:5px 11px 11px 5px;
+
+    background:var(--book-dark);
+
+    box-shadow:
+        6px 8px 12px rgba(25,40,65,.20);
+}
+
+/* PAPER EDGES */
+
+.hw-notebook-pages {
+
+    position:absolute;
+
+    inset:4px -2px -2px 4px;
+
+    border-radius:4px 8px 8px 4px;
+
+    background:
+
+        repeating-linear-gradient(
+            0deg,
+            #d2d4d9 0,
+            #d2d4d9 1px,
+            #fffdf6 1px,
+            #fffdf6 3px
+        );
+
+    border-right:1px solid #d9d5cc;
+}
+
+/* =====================================================
+   REAL NOTEBOOK INSIDE PAPER
+===================================================== */
+
+.hw-notebook-paper {
+
+    position:absolute;
+
+    inset:3px 0 0 3px;
+
+    display:flex;
+
+    flex-direction:column;
+
+    align-items:center;
+
+    justify-content:center;
 
     gap:5px;
 
-    padding:7px 12px;
+    padding:10px 6px 8px 14px;
 
-    border-radius:30px;
+    overflow:hidden;
 
-    font-size:11px;
-
-    font-weight:800;
-
-    color:#fff;
+    border-radius:4px 8px 8px 4px;
 
     background:
-    linear-gradient(
-        135deg,
-        #dc3545,
-        #ff4d6d
-    );
+
+        repeating-linear-gradient(
+            180deg,
+            transparent 0,
+            transparent 14px,
+            rgba(147,174,208,.42) 14px,
+            rgba(147,174,208,.42) 15px
+        ),
+
+        linear-gradient(
+            90deg,
+            #e5dfd1,
+            #fffdf5 16%,
+            #fbf8ee
+        );
 
     box-shadow:
-    0 5px 15px
-    rgba(220,53,69,.25);
-
+        inset 4px 0 7px rgba(50,40,20,.08);
 }
 
+/* NOTEBOOK RED MARGIN */
 
-.zero-badge{
+.hw-notebook-paper::before {
 
-    display:inline-flex;
+    content:"";
+
+    position:absolute;
+
+    top:0;
+
+    bottom:0;
+
+    left:10px;
+
+    width:1px;
+
+    background:rgba(203,98,108,.55);
+}
+
+/* PAGE WATERMARK */
+
+.hw-notebook-paper::after {
+
+    content:"PJMC";
+
+    position:absolute;
+
+    top:50%;
+
+    left:50%;
+
+    font:700 24px Georgia,serif;
+
+    color:var(--book-color);
+
+    opacity:.035;
+
+    transform:
+        translate(-50%,-50%)
+        rotate(-30deg);
+
+    pointer-events:none;
+}
+
+/* =====================================================
+   PAWAN JHA MATHEMATICS BRANDING
+===================================================== */
+
+.hw-page-brand {
+
+    position:relative;
+
+    font-family:
+        Georgia,
+        "Times New Roman",
+        serif;
+
+    font-size:12px;
+
+    font-weight:bold;
+
+    font-style:italic;
+
+    color:#34445d;
+
+    white-space:nowrap;
+}
+
+.hw-page-brand-small {
+
+    color:#917a4b;
+
+    font-size:5.5px;
+
+    font-weight:700;
+
+    letter-spacing:1px;
+
+    text-align:center;
+}
+
+.hw-page-divider {
+
+    width:75%;
+
+    height:1px;
+
+    background:
+
+        linear-gradient(
+            90deg,
+            transparent,
+            #b69c65,
+            transparent
+        );
+
+    flex-shrink:0;
+}
+
+.hw-page-heading {
+
+    color:var(--book-dark);
+
+    font:700 10px Georgia,serif;
+
+    text-align:center;
+}
+
+/* STUDENT NAME AND CLASS */
+
+.hw-page-student {
+
+    width:100%;
+
+    color:#53647c;
+
+    font-size:6.5px;
+
+    line-height:1.45;
+
+    text-align:center;
+}
+
+.hw-page-student-name {
+
+    display:block;
+
+    max-width:100%;
+
+    overflow:hidden;
+
+    text-overflow:ellipsis;
+
+    white-space:nowrap;
+
+    font-weight:700;
+}
+
+/* SUBJECT FORMULA */
+
+.hw-page-formula {
+
+    color:var(--book-dark);
+
+    font-family:Georgia,serif;
+
+    font-size:12px;
+
+    font-style:italic;
+
+    font-weight:600;
+
+    line-height:1.2;
+
+    text-align:center;
+}
+
+.hw-page-message {
+
+    color:#65758b;
+
+    font-family:Georgia,serif;
+
+    font-size:7px;
+
+    font-style:italic;
+
+    line-height:1.3;
+
+    text-align:center;
+}
+
+.hw-page-footer {
+
+    color:#967f50;
+
+    font:700 6px Georgia,serif;
+
+    letter-spacing:2px;
+}
+
+/* =====================================================
+   MOVING NOTEBOOK COVER
+===================================================== */
+
+.hw-notebook-cover {
+
+    position:absolute;
+
+    inset:0;
+
+    border-radius:5px 10px 10px 5px;
+
+    transform-origin:left center;
+
+    transform-style:preserve-3d;
+
+    transition:
+        transform .34s cubic-bezier(.2,.75,.25,1);
+}
+
+.hw-cover-front,
+.hw-cover-inside {
+
+    position:absolute;
+
+    inset:0;
+
+    border-radius:inherit;
+
+    backface-visibility:hidden;
+
+    -webkit-backface-visibility:hidden;
+}
+
+/* =====================================================
+   GLOSSY FRONT COVER
+===================================================== */
+
+.hw-cover-front {
+
+    display:flex;
+
+    flex-direction:column;
 
     align-items:center;
 
-    padding:7px 12px;
+    justify-content:center;
 
-    border-radius:30px;
+    gap:7px;
 
-    font-size:11px;
+    overflow:hidden;
+
+    padding:9px 8px 9px 13px;
+
+    color:#fff;
+
+    background:
+
+        linear-gradient(
+            125deg,
+            var(--book-light),
+            var(--book-color) 48%,
+            var(--book-dark)
+        );
+
+    box-shadow:
+
+        inset 1px 2px 3px rgba(255,255,255,.55),
+
+        inset -2px -2px 4px rgba(0,0,0,.12);
+}
+
+/* COVER SHINE */
+
+.hw-cover-front::before {
+
+    content:"";
+
+    position:absolute;
+
+    top:0;
+
+    left:0;
+
+    width:100%;
+
+    height:50%;
+
+    background:
+
+        linear-gradient(
+            145deg,
+            rgba(255,255,255,.17),
+            transparent
+        );
+
+    pointer-events:none;
+}
+
+/* COVER BORDER */
+
+.hw-cover-front::after {
+
+    content:"";
+
+    position:absolute;
+
+    inset:9px 8px 9px 14px;
+
+    border:1px solid rgba(255,255,255,.38);
+
+    border-radius:4px;
+
+    pointer-events:none;
+}
+
+/* HOMEWORK LABEL */
+
+.hw-cover-heading {
+
+    position:relative;
+
+    z-index:1;
+
+    padding:5px 7px;
+
+    border-radius:4px;
+
+    background:rgba(255,255,255,.92);
+
+    color:var(--book-dark);
+
+    font-size:8px;
 
     font-weight:800;
 
+    letter-spacing:.7px;
 }
 
+/* SUBJECT SYMBOL */
 
-/*=========================================================
-MOBILE
-=========================================================*/
+.hw-cover-art {
 
-@media(max-width:768px){
+    position:relative;
 
-    .banner{
+    z-index:1;
 
-        padding:20px;
+    width:58px;
 
-        border-radius:18px;
+    height:58px;
 
+    color:#fff;
+
+    filter:
+        drop-shadow(0 2px 2px rgba(0,0,0,.14));
+}
+
+.hw-cover-art svg {
+
+    display:block;
+
+    width:100%;
+
+    height:100%;
+}
+
+.hw-cover-subject {
+
+    width:100%;
+
+    text-align:center;
+
+    font-size:8px;
+
+    font-weight:700;
+
+    letter-spacing:.5px;
+
+    line-height:1.3;
+
+    text-transform:uppercase;
+
+    overflow-wrap:anywhere;
+}
+
+.hw-cover-brand {
+
+    font-family:Georgia,serif;
+
+    font-size:7px;
+
+    letter-spacing:2px;
+
+    font-weight:700;
+
+    color:rgba(255,255,255,.9);
+}
+
+/* =====================================================
+   INSIDE COVER
+===================================================== */
+
+.hw-cover-inside {
+
+    display:flex;
+
+    flex-direction:column;
+
+    align-items:center;
+
+    justify-content:center;
+
+    gap:7px;
+
+    transform:rotateY(180deg);
+
+    color:#f7e3ae;
+
+    background:
+
+        linear-gradient(
+            130deg,
+            var(--book-dark),
+            var(--book-color),
+            var(--book-dark)
+        );
+
+    border:1px solid rgba(255,255,255,.25);
+}
+
+.hw-cover-inside::before {
+
+    content:"";
+
+    position:absolute;
+
+    inset:9px;
+
+    border:1px solid rgba(250,225,160,.36);
+
+    border-radius:5px;
+}
+
+.hw-inside-monogram {
+
+    display:grid;
+
+    place-items:center;
+
+    width:31px;
+
+    height:31px;
+
+    border-radius:50%;
+
+    border:1px solid #ead19b;
+
+    font:20px Georgia,serif;
+}
+
+.hw-inside-brand {
+
+    font-size:9px;
+
+    font-weight:700;
+
+    letter-spacing:2px;
+}
+
+/* =====================================================
+   REALISTIC METALLIC SPIRAL RINGS
+===================================================== */
+
+.hw-spirals {
+
+    position:absolute;
+
+    left:-8px;
+
+    top:10px;
+
+    bottom:10px;
+
+    width:20px;
+
+    display:flex;
+
+    flex-direction:column;
+
+    justify-content:space-between;
+
+    pointer-events:none;
+
+    transform:translateZ(5px);
+}
+
+.hw-ring {
+
+    position:relative;
+
+    width:19px;
+
+    height:10px;
+
+    border:3px solid #7b8b9f;
+
+    border-top-color:#e0e7ef;
+
+    border-left-color:#aebccc;
+
+    border-right-color:#64758b;
+
+    border-radius:50%;
+
+    box-shadow:
+
+        0 1px 2px rgba(35,45,65,.22),
+
+        inset 0 1px 1px rgba(255,255,255,.65);
+}
+
+/* =====================================================
+   NOTEBOOK OPENING ANIMATION
+
+   No continuous background animation.
+===================================================== */
+
+.hw-subject.is-opening {
+
+    z-index:5;
+}
+
+.hw-subject.is-opening .hw-notebook {
+
+    transform:
+        translateX(26%)
+        rotate(0deg)
+        scale(.76);
+}
+
+.hw-subject.is-opening .hw-notebook-cover {
+
+    transform:rotateY(-155deg);
+}
+
+/* =====================================================
+   SUBJECT DETAILS
+===================================================== */
+
+.hw-subject-info {
+
+    display:flex;
+
+    flex-direction:column;
+
+    flex:1;
+
+    min-width:0;
+
+    padding:4px 2px 2px;
+}
+
+.hw-subject-title {
+
+    font-size:17px;
+
+    font-weight:750;
+
+    line-height:1.4;
+
+    margin:0;
+
+    overflow-wrap:anywhere;
+}
+
+.hw-subject-bottom {
+
+    display:flex;
+
+    align-items:center;
+
+    justify-content:space-between;
+
+    gap:8px;
+
+    margin-top:auto;
+
+    padding-top:10px;
+}
+
+/* REAL HOMEWORK COUNT */
+
+.hw-subject-count {
+
+    display:flex;
+
+    align-items:center;
+
+    flex-wrap:wrap;
+
+    gap:5px;
+
+    font-size:12px;
+
+    font-weight:650;
+
+    color:var(--book-dark);
+}
+
+.hw-availability-dot {
+
+    width:6px;
+
+    height:6px;
+
+    flex-shrink:0;
+
+    border-radius:50%;
+
+    background:#b1bdce;
+}
+
+.hw-subject.has-homework
+.hw-availability-dot {
+
+    background:#26966d;
+}
+
+.hw-subject:not(.has-homework)
+.hw-subject-count {
+
+    color:var(--hw-muted);
+}
+
+/* OPEN SUBJECT ARROW */
+
+.hw-open-arrow {
+
+    display:grid;
+
+    place-items:center;
+
+    width:34px;
+
+    height:34px;
+
+    flex-shrink:0;
+
+    border-radius:11px;
+
+    background:var(--book-glow);
+
+    color:var(--book-dark);
+
+    border:1px solid #fff;
+
+    transition:
+        background .2s,
+        color .2s;
+}
+
+.hw-subject.is-opening .hw-open-arrow {
+
+    background:var(--book-dark);
+
+    color:#fff;
+}
+
+/* =====================================================
+   DESKTOP HOVER
+===================================================== */
+
+@media (hover:hover) and (pointer:fine) {
+
+    .hw-subject:hover {
+
+        color:var(--hw-text);
+
+        transform:translateY(-4px);
+
+        box-shadow:
+
+            10px 12px 24px rgba(158,173,194,.36),
+
+            -6px -6px 15px #fff;
     }
 
+    .hw-subject:hover:not(.is-opening)
+    .hw-notebook {
 
-    .banner h2{
-
-        font-size:22px;
-
+        transform:
+            translateY(-4px)
+            rotate(-3deg);
     }
 
+    .hw-subject:hover .hw-open-arrow {
 
-    .banner p{
+        background:var(--book-dark);
+
+        color:#fff;
+    }
+}
+
+/* =====================================================
+   SEARCH EMPTY STATE
+===================================================== */
+
+.hw-empty {
+
+    grid-column:1/-1;
+
+    text-align:center;
+
+    padding:35px 20px;
+
+    border-radius:24px;
+
+    border:1px solid #fff;
+
+    background:var(--hw-surface);
+
+    box-shadow:var(--hw-shadow);
+}
+
+.hw-empty-icon {
+
+    display:grid;
+
+    place-items:center;
+
+    width:68px;
+
+    height:68px;
+
+    margin:0 auto 17px;
+
+    border-radius:21px;
+
+    background:#e9eff8;
+
+    color:#7793bf;
+
+    font-size:26px;
+
+    box-shadow:var(--hw-inset);
+}
+
+.hw-empty h3 {
+
+    font-size:17px;
+
+    margin:0;
+}
+
+/* =====================================================
+   STUDY MESSAGE
+===================================================== */
+
+.hw-message {
+
+    position:relative;
+
+    text-align:center;
+
+    padding:24px 20px;
+
+    margin-top:27px;
+
+    border-radius:23px;
+
+    border:1px solid #fff;
+
+    background:
+
+        linear-gradient(
+            145deg,
+            #fafcff,
+            #e9eef7
+        );
+
+    box-shadow:var(--hw-shadow);
+}
+
+.hw-message-quote {
+
+    font-size:15px;
+
+    font-weight:600;
+
+    line-height:1.7;
+
+    color:#3e587f;
+}
+
+.hw-message-line {
+
+    width:55px;
+
+    height:1px;
+
+    margin:12px auto;
+
+    background:
+
+        linear-gradient(
+            90deg,
+            transparent,
+            #b99e67,
+            transparent
+        );
+}
+
+.hw-message-brand {
+
+    color:#415674;
+
+    font-family:Georgia,serif;
+
+    font-style:italic;
+
+    font-size:15px;
+
+    font-weight:700;
+}
+
+.hw-message-brand small {
+
+    display:block;
+
+    margin-top:3px;
+
+    font-family:Arial,sans-serif;
+
+    font-size:8px;
+
+    font-style:normal;
+
+    font-weight:600;
+
+    letter-spacing:2px;
+
+    color:#87734e;
+}
+
+/* =====================================================
+   SMOOTH PAGE ENTRY
+===================================================== */
+
+@keyframes hwEnter {
+
+    from {
+
+        opacity:0;
+
+        transform:translateY(6px);
+    }
+
+    to {
+
+        opacity:1;
+
+        transform:translateY(0);
+    }
+}
+
+.hw-summary,
+.hw-grid {
+
+    animation:hwEnter .26s ease-out both;
+}
+
+/* =====================================================
+   TABLET RESPONSIVE
+===================================================== */
+
+@media(max-width:950px) {
+
+    .hw-grid {
+
+        grid-template-columns:
+            repeat(2,minmax(0,1fr));
+
+        gap:18px;
+    }
+}
+
+/* =====================================================
+   MOBILE RESPONSIVE
+===================================================== */
+
+@media(max-width:650px) {
+
+    .hw-header-inner {
+
+        padding:12px 14px;
+
+        gap:10px;
+    }
+
+    .hw-header-title {
+
+        font-size:21px;
+    }
+
+    .hw-student {
+
+        font-size:11px;
+    }
+
+    .hw-back,
+    .hw-header-icon {
+
+        width:42px;
+
+        height:42px;
+
+        border-radius:14px;
+    }
+
+    .hw-container {
+
+        padding:19px 13px;
+    }
+
+    .hw-summary {
+
+        padding:18px 14px;
+
+        gap:8px;
+
+        border-radius:23px;
+
+        margin-bottom:22px;
+    }
+
+    .hw-summary-label {
+
+        font-size:12px;
+    }
+
+    .hw-total {
+
+        font-size:40px;
+    }
+
+    .hw-summary-meta {
+
+        font-size:10px;
+
+        gap:5px;
+    }
+
+    .hw-summary-art {
+
+        width:115px;
+    }
+
+    .hw-search {
+
+        height:47px;
+
+        margin-bottom:20px;
+    }
+
+    .hw-section-title {
+
+        font-size:19px;
+    }
+
+    .hw-grid {
+
+        grid-template-columns:
+            repeat(2,minmax(0,1fr));
+
+        gap:14px;
+    }
+
+    .hw-subject {
+
+        padding:10px;
+
+        border-radius:20px;
+    }
+
+    .hw-notebook-scene {
+
+        height:153px;
+
+        margin-bottom:8px;
+
+        border-radius:13px;
+    }
+
+    .hw-notebook {
+
+        width:91px;
+
+        height:124px;
+    }
+
+    .hw-cover-front {
+
+        gap:5px;
+
+        padding:7px 7px 7px 11px;
+    }
+
+    .hw-cover-heading {
+
+        font-size:6.5px;
+
+        padding:4px 6px;
+    }
+
+    .hw-cover-art {
+
+        width:46px;
+
+        height:46px;
+    }
+
+    .hw-cover-subject {
+
+        font-size:7px;
+
+        letter-spacing:.2px;
+    }
+
+    .hw-cover-brand {
+
+        font-size:6px;
+    }
+
+    .hw-spirals {
+
+        left:-7px;
+
+        top:9px;
+
+        bottom:9px;
+
+        width:17px;
+    }
+
+    .hw-ring {
+
+        width:17px;
+
+        height:8px;
+
+        border-width:2.5px;
+    }
+
+    .hw-notebook-paper {
+
+        padding:6px 3px 6px 10px;
+
+        gap:3px;
+    }
+
+    .hw-notebook-paper::before {
+
+        left:7px;
+    }
+
+    .hw-page-brand {
+
+        font-size:10px;
+    }
+
+    .hw-page-brand-small {
+
+        font-size:4.5px;
+
+        letter-spacing:.5px;
+    }
+
+    .hw-page-heading {
+
+        font-size:8px;
+    }
+
+    .hw-page-student {
+
+        font-size:5.8px;
+    }
+
+    .hw-page-formula {
+
+        font-size:10px;
+    }
+
+    .hw-page-message {
+
+        font-size:6px;
+    }
+
+    .hw-page-footer {
+
+        font-size:5px;
+    }
+
+    .hw-subject-title {
+
+        font-size:14px;
+    }
+
+    .hw-subject-count {
+
+        font-size:10px;
+
+        gap:4px;
+    }
+
+    .hw-open-arrow {
+
+        width:28px;
+
+        height:28px;
+
+        border-radius:9px;
+
+        font-size:11px;
+    }
+
+    .hw-message {
+
+        padding:20px 14px;
+    }
+
+    .hw-message-quote {
 
         font-size:13px;
+    }
+}
 
+/* =====================================================
+   EXTRA SMALL MOBILE
+===================================================== */
+
+@media(max-width:340px) {
+
+    .hw-container {
+
+        padding-left:9px;
+
+        padding-right:9px;
     }
 
+    .hw-grid {
 
-    .subject-card{
-
-        border-radius:18px;
-
+        gap:10px;
     }
 
+    .hw-subject {
+
+        padding:8px;
+    }
+
+    .hw-notebook-scene {
+
+        height:135px;
+    }
+
+    .hw-notebook {
+
+        width:82px;
+
+        height:112px;
+    }
+
+    .hw-cover-art {
+
+        width:39px;
+
+        height:39px;
+    }
+
+    .hw-subject-title {
+
+        font-size:12px;
+    }
+
+    .hw-subject-count {
+
+        font-size:9px;
+    }
+
+    .hw-header-icon {
+
+        display:none;
+    }
+
+    .hw-summary-art {
+
+        width:95px;
+    }
+
+    .hw-page-brand {
+
+        font-size:9px;
+    }
 }
 
+/* =====================================================
+   ACCESSIBILITY
+===================================================== */
 
+#pjmcHomeworkDiary a:focus-visible,
+#pjmcHomeworkDiary button:focus-visible {
 
-/* =========================================================
-   PJMC PREMIUM GLASS LAYER — VISUAL ONLY
-   Existing PHP/session/database logic remains unchanged.
-========================================================= */
-:root {
-    --pjmc-ink: #17213b;
-    --pjmc-muted: #71809f;
-    --pjmc-blue: #4f66f5;
-    --pjmc-violet: #8b5cf6;
-    --pjmc-glass: rgba(255,255,255,.70);
-    --pjmc-stroke: rgba(255,255,255,.82);
+    outline:2px solid #3269d2;
+
+    outline-offset:4px;
 }
 
-html { scroll-behavior: smooth; }
-body {
-    min-height: 100vh;
-    overflow-x: hidden;
-    color: var(--pjmc-ink);
-    background:
-        radial-gradient(ellipse at 8% 3%, rgba(91,120,255,.16), transparent 34%),
-        radial-gradient(ellipse at 95% 22%, rgba(164,109,255,.15), transparent 33%),
-        linear-gradient(145deg, #f4f7ff 0%, #edf2ff 45%, #f8f5ff 100%);
-    background-attachment: fixed;
-    -webkit-font-smoothing: antialiased;
-}
-body::before, body::after {
-    content: "";
-    position: fixed;
-    z-index: -1;
-    width: 240px;
-    height: 240px;
-    border-radius: 50%;
-    pointer-events: none;
-    filter: blur(3px);
-    opacity: .55;
-    animation: pjmcOrbFloat 11s ease-in-out infinite alternate;
-}
-body::before {
-    top: 23%; left: -145px;
-    background: radial-gradient(circle, rgba(99,137,255,.24), transparent 70%);
-}
-body::after {
-    right: -150px; bottom: 8%;
-    background: radial-gradient(circle, rgba(177,116,255,.22), transparent 70%);
-    animation-delay: -4s;
-}
-.container.py-4 { position: relative; z-index: 1; max-width: 1180px; }
-
-.banner {
-    isolation: isolate;
-    padding: clamp(22px, 4vw, 34px) !important;
-    border: 1px solid rgba(255,255,255,.42);
-    border-radius: 28px !important;
-    background:
-        radial-gradient(circle at 88% 7%, rgba(255,255,255,.25), transparent 27%),
-        linear-gradient(125deg, #3968ed 0%, #6654ed 52%, #8b50dc 100%) !important;
-    box-shadow: 0 22px 55px rgba(75,91,218,.24), inset 0 1px 0 rgba(255,255,255,.35) !important;
-    animation: pjmcBannerIn .65s cubic-bezier(.2,.75,.25,1) both, glow 3s ease-in-out 0.7s infinite alternate !important;
-}
-.banner::before {
-    width: 260px !important; height: 260px !important;
-    right: -74px !important; top: -150px !important;
-    border: 1px solid rgba(255,255,255,.18);
-    box-shadow: 0 0 0 22px rgba(255,255,255,.035), 0 0 0 45px rgba(255,255,255,.025);
-}
-.banner::after {
-    content: ""; position: absolute; z-index: -1;
-    width: 95px; height: 95px; border-radius: 27px;
-    right: 20%; bottom: -64px; transform: rotate(28deg);
-    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.10);
-}
-.banner h2 { font-size: clamp(24px, 4vw, 33px); letter-spacing: -.7px; font-weight: 850; margin-bottom: 10px; text-shadow: 0 2px 12px rgba(25,34,108,.16); }
-.banner p { color: rgba(255,255,255,.88); font-weight: 500; line-height: 1.7; }
-.banner p b { color: #fff; font-weight: 800; }
-
-/* Dashboard return button at the very top */
-.dashboard-topbar {
-    display:flex;
-    align-items:center;
-    justify-content:flex-start;
-    margin:0 0 18px;
-    animation:pjmcFadeUp .45s ease both;
-}
-.dashboard-back-btn {
-    position:relative;
-    display:inline-flex;
-    align-items:center;
-    gap:12px;
-    max-width:100%;
-    padding:10px 17px 10px 10px;
-    overflow:hidden;
-    color:#33446f;
-    text-decoration:none;
-    border:1px solid rgba(255,255,255,.92);
-    border-radius:18px;
-    background:linear-gradient(135deg,rgba(255,255,255,.92),rgba(239,243,255,.72));
-    -webkit-backdrop-filter:blur(16px);
-    backdrop-filter:blur(16px);
-    box-shadow:0 9px 24px rgba(52,69,130,.09),inset 0 1px 0 rgba(255,255,255,.95);
-    transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;
-    -webkit-tap-highlight-color:transparent;
-}
-.dashboard-back-btn::after {
-    content:"";
-    position:absolute;
-    top:-50%;left:-60%;
-    width:35%;height:200%;
-    transform:rotate(22deg);
-    background:linear-gradient(90deg,transparent,rgba(255,255,255,.6),transparent);
-    transition:left .45s ease;
-    pointer-events:none;
-}
-.dashboard-back-btn:hover {
-    color:#2f4ed6;
-    transform:translateY(-2px);
-    border-color:rgba(117,134,246,.4);
-    box-shadow:0 13px 28px rgba(68,84,173,.15),inset 0 1px 0 #fff;
-}
-.dashboard-back-btn:hover::after { left:130%; }
-.dashboard-back-btn:active { transform:scale(.97); box-shadow:0 5px 13px rgba(68,84,173,.12); }
-.dashboard-back-btn:focus-visible { outline:3px solid rgba(82,112,239,.45); outline-offset:3px; }
-.dashboard-back-icon {
-    display:grid;
-    place-items:center;
-    width:43px;height:43px;flex:0 0 43px;
-    color:#fff;
-    border-radius:14px;
-    background:linear-gradient(135deg,#4f70ef,#8a55e8);
-    box-shadow:0 7px 17px rgba(86,93,226,.25),inset 0 1px 0 rgba(255,255,255,.3);
-    font-size:16px;
-}
-.dashboard-back-copy { display:block; min-width:0; line-height:1.25; }
-.dashboard-back-copy strong { display:block; color:#2c385f; font-size:13px; font-weight:850; letter-spacing:.1px; }
-.dashboard-back-copy small { display:block; margin-top:4px; color:#818cab; font-size:11px; font-weight:500; }
-.dashboard-back-chevron { margin-left:4px; color:#7b86af; font-size:12px; transition:transform .2s ease; }
-.dashboard-back-btn:hover .dashboard-back-chevron { transform:translateX(-3px); }
-
-/* Subject search / helper toolbar */
-.subject-toolbar {
-    display: flex; align-items: center; justify-content: space-between; gap: 18px;
-    flex-wrap: wrap; margin-bottom: 26px; padding: 17px 20px;
-    border-radius: 22px; border: 1px solid var(--pjmc-stroke);
-    background: var(--pjmc-glass);
-    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
-    box-shadow: 0 10px 30px rgba(54,71,130,.06), inset 0 1px 0 rgba(255,255,255,.9);
-    animation: pjmcFadeUp .55s .08s both;
-}
-.subject-toolbar-title { display:flex; align-items:center; gap:12px; }
-.subject-toolbar-icon {
-    display:grid; place-items:center; width:44px; height:44px; flex:0 0 44px;
-    color:#fff; border-radius:15px; background:linear-gradient(135deg,#5277f5,#9257e9);
-    box-shadow:0 8px 20px rgba(99,91,230,.25);
-}
-.subject-toolbar-title strong { display:block; color:#202c4c; font-size:15px; letter-spacing:-.2px; }
-.subject-toolbar-title small { display:block; margin-top:3px; color:#7b87a4; font-size:12px; }
-.subject-search { position:relative; flex:1 1 260px; max-width:390px; }
-.subject-search > i { position:absolute; top:50%; left:16px; transform:translateY(-50%); color:#8290b1; pointer-events:none; }
-.subject-search input {
-    width:100%; min-height:48px; padding:12px 15px 12px 44px;
-    border:1px solid rgba(120,139,192,.19); border-radius:15px; outline:none;
-    color:#202c4c; background:rgba(255,255,255,.75);
-    box-shadow:inset 0 1px 2px rgba(31,51,110,.025);
-    transition:border-color .22s, box-shadow .22s, background .22s;
-}
-.subject-search input::placeholder { color:#9ba6bf; }
-.subject-search input:focus { border-color:rgba(91,106,245,.55); background:#fff; box-shadow:0 0 0 4px rgba(91,106,245,.10); }
-
-.subject-card {
-    position:relative; isolation:isolate; height:100%; min-height:285px;
-    border:1px solid rgba(255,255,255,.92) !important;
-    border-radius:25px !important;
-    background:linear-gradient(145deg,rgba(255,255,255,.88),rgba(255,255,255,.58)) !important;
-    -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px);
-    box-shadow:0 10px 28px rgba(42,61,117,.075), inset 0 1px 0 rgba(255,255,255,.95) !important;
-    transition:transform .28s cubic-bezier(.2,.75,.25,1), box-shadow .28s, border-color .28s !important;
-    transform:translateZ(0);
-}
-.subject-card::before {
-    content:""; position:absolute; z-index:-1; top:0; left:18px; right:18px; height:3px;
-    border-radius:0 0 8px 8px; opacity:.8;
-    background:linear-gradient(90deg,#5477f8,#a16af2);
-}
-.subject-card::after {
-    content:""; position:absolute; z-index:-1; right:-58px; top:68px; width:155px; height:155px;
-    border-radius:50%; background:radial-gradient(circle,rgba(112,127,255,.09),transparent 68%);
-    pointer-events:none;
-}
-.subject-card:hover, .subject-card:focus-within {
-    transform:translateY(-7px) scale(1.012) !important;
-    border-color:rgba(134,144,255,.45) !important;
-    box-shadow:0 22px 42px rgba(67,83,180,.15), 0 0 0 4px rgba(255,255,255,.38), inset 0 1px 0 #fff !important;
-}
-.subject-card:active { transform:scale(.975) !important; box-shadow:0 7px 18px rgba(67,83,180,.14) !important; }
-.row > div > a { display:block; height:100%; border-radius:25px; text-decoration:none; -webkit-tap-highlight-color:transparent; }
-.subject-card .card-body { position:relative; z-index:1; padding:27px 20px 24px !important; }
-.subject-card .fa-4x {
-    display:inline-flex; align-items:center; justify-content:center;
-    width:92px; height:92px; border-radius:29px; font-size:2.15rem !important;
-    color:#4e6cf0 !important; background:linear-gradient(145deg,#eef2ff,#e5eaff);
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 10px 24px rgba(73,99,220,.10);
-    transition:transform .28s, box-shadow .28s;
-}
-.row > div:nth-child(2) .subject-card .fa-4x { color:#0f9c95 !important; background:linear-gradient(145deg,#e5fbf8,#d8f5f4); }
-.row > div:nth-child(3) .subject-card .fa-4x { color:#b36a1d !important; background:linear-gradient(145deg,#fff4df,#ffe9c5); }
-.row > div:nth-child(4) .subject-card .fa-4x { color:#8754df !important; background:linear-gradient(145deg,#f2eaff,#e8dcff); }
-.subject-card:hover .fa-4x { transform:translateY(-3px) rotate(-3deg); box-shadow:inset 0 1px 0 #fff,0 15px 28px rgba(73,99,220,.17); }
-.subject-card h4 { margin-bottom:8px !important; letter-spacing:-.45px; font-size:19px; color:#202b4b !important; }
-.subject-card p { color:#7d89a5 !important; font-size:13px; margin-bottom:19px; }
-.subject-card .btn-primary {
-    position:relative; overflow:hidden; min-height:43px; padding:10px 19px;
-    border:0 !important; border-radius:14px !important;
-    color:#fff; font-weight:750; letter-spacing:.1px;
-    background:linear-gradient(110deg,#4f70ef,#8258eb) !important;
-    box-shadow:0 8px 18px rgba(86,93,226,.23);
-    transition:transform .2s,box-shadow .2s,filter .2s;
-}
-.subject-card:hover .btn-primary { box-shadow:0 11px 23px rgba(86,93,226,.32); filter:saturate(1.12); }
-.subject-card .btn-primary:active { transform:scale(.94); }
-.new-badge { box-shadow:0 7px 18px rgba(220,53,69,.22) !important; animation:pjmcBadgePulse 2.4s ease-in-out infinite; }
-.zero-badge { background:#eef1f7 !important; color:#66728e !important; border:1px solid rgba(126,142,178,.12); }
-
-/* Lower information and study encouragement panels */
-.alert-info {
-    color:#34528d !important; border:1px solid rgba(119,157,255,.19) !important;
-    background:rgba(232,240,255,.72) !important; -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px);
-    box-shadow:0 8px 22px rgba(50,80,145,.055); padding:16px 20px !important;
-}
-.container > .text-center .card {
-    border:1px solid rgba(255,255,255,.9) !important; border-radius:25px !important;
-    background:linear-gradient(145deg,rgba(255,255,255,.82),rgba(255,255,255,.57)) !important;
-    -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px);
-    box-shadow:0 14px 35px rgba(48,63,119,.07) !important;
-}
-.container > .text-center .card-body { padding:27px !important; }
-.container > .text-center h5 { font-weight:800; letter-spacing:-.2px; }
-.container > .text-center p { line-height:1.8; }
-hr { border-color:rgba(129,145,186,.22) !important; opacity:1; }
-
-/* Touch ripple injected on tap/click */
-.pjmc-ripple {
-    position:absolute; pointer-events:none; border-radius:50%;
-    transform:scale(0); opacity:.36; background:rgba(107,126,255,.45);
-    animation:pjmcRipple .58s ease-out forwards; z-index:4;
-}
-.filter-empty {
-    display:none; padding:24px; margin:0 0 22px; text-align:center;
-    color:#687797; border:1px solid rgba(255,255,255,.88); border-radius:20px;
-    background:rgba(255,255,255,.68); box-shadow:0 10px 26px rgba(42,61,117,.05);
-}
-.filter-empty.show { display:block; animation:pjmcFadeUp .22s ease both; }
-
-@keyframes pjmcOrbFloat { from { transform:translate3d(0,-8px,0) scale(.95); } to { transform:translate3d(22px,18px,0) scale(1.08); } }
-@keyframes pjmcBannerIn { from { opacity:0; transform:translateY(14px) scale(.99); } to { opacity:1; transform:translateY(0) scale(1); } }
-@keyframes pjmcFadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
-@keyframes pjmcBadgePulse { 0%,100% { transform:scale(1); } 50% { transform:scale(1.045); } }
-@keyframes pjmcRipple { to { transform:scale(1); opacity:0; } }
-
-@media(max-width:768px) {
-    .dashboard-topbar { margin-bottom:14px; }
-    .dashboard-back-btn { gap:10px; padding:8px 13px 8px 8px; border-radius:16px; }
-    .dashboard-back-icon { width:40px; height:40px; flex-basis:40px; border-radius:13px; }
-    .dashboard-back-copy strong { font-size:12px; }
-    .dashboard-back-copy small { font-size:10px; }
-    .container.py-4 { padding-left:15px; padding-right:15px; }
-    .banner { border-radius:23px !important; margin-bottom:20px !important; }
-    .subject-toolbar { padding:15px; gap:14px; border-radius:19px; }
-    .subject-search { flex-basis:100%; max-width:none; }
-    .subject-card { min-height:260px; border-radius:22px !important; }
-    .subject-card .card-body { padding:23px 15px 20px !important; }
-    .subject-card .fa-4x { width:78px; height:78px; border-radius:25px; font-size:1.9rem !important; }
-    .subject-card h4 { font-size:17px; overflow-wrap:anywhere; }
-    .subject-card .btn-primary { padding:9px 16px; }
-}
-@media(max-width:420px) {
-    .banner h2 { font-size:21px !important; }
-    .subject-card { min-height:246px; }
-    .new-badge, .zero-badge { padding:6px 9px !important; font-size:10px !important; }
-}
-@media(hover:none) {
-    .subject-card:hover { transform:none !important; }
-    .subject-card:active { transform:scale(.975) !important; }
-}
 @media(prefers-reduced-motion:reduce) {
-    *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; transition-duration:.01ms !important; }
+
+    #pjmcHomeworkDiary * {
+
+        animation:none!important;
+
+        transition:none!important;
+    }
 }
 
-</style>
-
-<style id="pjmc-card-water-wave-style">
-/* Poore subject card par paani ki lehar.
-   Card ke apne ::before/::after (upar ki patti, glow) use me hain,
-   isliye lehar alag div layers se banti hai. Paani ~90% tak chadhta hai,
-   upar ~10% khali rehta hai jisme tez lehar chalti hai. */
-.subject-card{
-    overflow:hidden;
-    touch-action:manipulation;
-    -webkit-tap-highlight-color:transparent;
-}
-.subject-card .pjmc-wave-layer{
-    position:absolute;
-    left:0;
-    top:100%;
-    width:200%;
-    height:200%;
-    z-index:0;
-    pointer-events:none;
-    background-repeat:repeat-x,no-repeat;
-    background-size:25% 6%,100% 95%;
-    background-position:0 0,0 100%;
-    transition:top .45s cubic-bezier(.22,.75,.28,1);
-    will-change:top,transform;
-}
-.subject-card .pjmc-wave-layer.pjmc-wave-back{
-    opacity:.6;
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7 C12.5 14 37.5 14 50 7 S87.5 0 100 7 V14 H0 Z' fill='%2366e6ff'/%3E%3C/svg%3E"),linear-gradient(180deg,#66e6ff 0%,#2fa8ff 100%);
-}
-.subject-card .pjmc-wave-layer.pjmc-wave-front{
-    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 14' preserveAspectRatio='none'%3E%3Cpath d='M0 7 C12.5 0 37.5 0 50 7 S87.5 14 100 7 V14 H0 Z' fill='%2300d7ff'/%3E%3C/svg%3E"),linear-gradient(180deg,#00d7ff 0%,#168cff 45%,#006cff 100%);
-}
-.subject-card.pjmc-wave-active .pjmc-wave-layer.pjmc-wave-back{
-    top:1%;
-    animation:pjmcCardWaveBack .75s linear infinite;
-}
-.subject-card.pjmc-wave-active .pjmc-wave-layer.pjmc-wave-front{
-    top:-1%;
-    animation:pjmcCardWaveFront .95s linear infinite;
-}
-/* card ka text paani ke upar saaf dikhe */
-.subject-card.pjmc-wave-active h4,
-.subject-card.pjmc-wave-active p,
-.subject-card.pjmc-wave-active .text-dark,
-.subject-card.pjmc-wave-active .text-muted{
-    color:#fff!important;
-}
-@keyframes pjmcCardWaveFront{
-    0%{transform:translate(0,0)}
-    50%{transform:translate(-25%,-1.5%)}
-    100%{transform:translate(-50%,0)}
-}
-@keyframes pjmcCardWaveBack{
-    0%{transform:translate(-50%,0)}
-    50%{transform:translate(-25%,1.5%)}
-    100%{transform:translate(0,0)}
-}
 </style>
 
 </head>
 
-
 <body>
 
+<main id="pjmcHomeworkDiary">
 
-<div class="container py-4">
+    <!-- =============================================
+         STICKY HEADER
+    ============================================== -->
 
-<!--=======================================================
-BACK TO DASHBOARD
-=======================================================-->
-<div class="dashboard-topbar">
-    <a href="/student/dashboard.php" class="dashboard-back-btn" aria-label="Back to Student Dashboard">
-        <span class="dashboard-back-icon" aria-hidden="true">
-            <i class="fa-solid fa-arrow-left"></i>
-        </span>
-        <span class="dashboard-back-copy">
-            <strong>Back to Dashboard</strong>
-            <small>मुख्य डैशबोर्ड पर वापस जाएँ</small>
-        </span>
-        <i class="fa-solid fa-chevron-left dashboard-back-chevron" aria-hidden="true"></i>
-    </a>
-</div>
+    <header class="hw-header">
 
+        <div class="hw-header-inner">
 
-<!--=======================================================
-BANNER
-========================================================-->
+            <a
 
-<div class="banner mb-4">
+                href="/student/dashboard.php"
 
-<div class="banner-content">
+                class="hw-back"
 
-<h2>
+                aria-label="Back to Dashboard"
+            >
 
-📚
+                <i class="fa-solid fa-arrow-left"></i>
 
-<?php
+            </a>
 
-echo $totalHomework;
+            <div class="hw-header-info">
 
-?>
+                <h1 class="hw-header-title">
 
-होमवर्क उपलब्ध
+                    Homework
 
-</h2>
+                </h1>
 
+                <div class="hw-student">
 
-<p class="mb-0">
+                    <?= pjmcHomeworkEscape(
+                        $studentName
+                    ) ?>
 
-स्वागत है
+                    ·
 
-<b>
+                    Class <?= pjmcHomeworkEscape(
+                        $class
+                    ) ?>
 
-<?php
+                </div>
 
-echo htmlspecialchars(
-    $student['student_name']
-);
+            </div>
 
-?>
+            <div
 
-</b>
+                class="hw-header-icon"
 
-&nbsp; | &nbsp;
+                aria-hidden="true"
+            >
 
-Class
+                <i class="fa-solid fa-book-open"></i>
 
-<b>
+            </div>
 
-<?php
-
-echo htmlspecialchars(
-    $class
-);
-
-?>
-
-</b>
-
-</p>
-
-</div>
-
-</div>
-
-
-<!--=======================================================
-PREMIUM SUBJECT TOOLBAR
-========================================================-->
-<div class="subject-toolbar" aria-label="Subject tools">
-    <div class="subject-toolbar-title">
-        <div class="subject-toolbar-icon" aria-hidden="true">
-            <i class="fa-solid fa-graduation-cap"></i>
         </div>
-        <div>
-            <strong>अपना विषय चुनें</strong>
-            <small>होमवर्क देखने के लिए किसी कार्ड पर टैप करें</small>
+
+    </header>
+
+    <div class="hw-container">
+
+        <!-- =========================================
+             PREMIUM HOMEWORK SUMMARY
+        ========================================== -->
+
+        <section class="hw-summary">
+
+            <div class="hw-summary-info">
+
+                <div class="hw-summary-label">
+
+                    उपलब्ध होमवर्क
+
+                </div>
+
+                <div class="hw-total">
+
+                    <?= $totalHomework ?>
+
+                </div>
+
+                <div class="hw-summary-meta">
+
+                    <span>
+
+                        <i class="fa-solid fa-book"></i>
+
+                        <?= $totalSubjects ?> Subjects
+
+                    </span>
+
+                    <span aria-hidden="true">·</span>
+
+                    <span>
+
+                        <?= $availableSubjects ?>
+
+                        Available
+
+                    </span>
+
+                </div>
+
+            </div>
+
+            <!-- PREMIUM DIARY ILLUSTRATION -->
+
+            <div
+
+                class="hw-summary-art"
+
+                aria-hidden="true"
+            >
+
+                <svg viewBox="0 0 160 155">
+
+                    <defs>
+
+                        <linearGradient
+                            id="hwHeroCover"
+                            x1="0%"
+                            y1="0%"
+                            x2="100%"
+                            y2="100%"
+                        >
+
+                            <stop stop-color="#85adf4"/>
+
+                            <stop
+                                offset=".5"
+                                stop-color="#3269d2"
+                            />
+
+                            <stop
+                                offset="1"
+                                stop-color="#17418d"
+                            />
+
+                        </linearGradient>
+
+                        <linearGradient
+                            id="hwHeroPaper"
+                            x1="0%"
+                            y1="0%"
+                            x2="100%"
+                            y2="100%"
+                        >
+
+                            <stop stop-color="#fffef8"/>
+
+                            <stop
+                                offset="1"
+                                stop-color="#eee8da"
+                            />
+
+                        </linearGradient>
+
+                    </defs>
+
+                    <!-- SHADOW -->
+
+                    <ellipse
+
+                        cx="80"
+                        cy="143"
+
+                        rx="58"
+                        ry="7"
+
+                        fill="#45638f"
+
+                        opacity=".15"
+                    />
+
+                    <g transform="rotate(-8 80 76)">
+
+                        <!-- NOTEBOOK BACK -->
+
+                        <rect
+
+                            x="33"
+                            y="15"
+
+                            width="104"
+                            height="124"
+
+                            rx="9"
+
+                            fill="#17418d"
+                        />
+
+                        <!-- NOTEBOOK COVER -->
+
+                        <rect
+
+                            x="29"
+                            y="10"
+
+                            width="104"
+                            height="124"
+
+                            rx="8"
+
+                            fill="url(#hwHeroCover)"
+                        />
+
+                        <!-- PAGE -->
+
+                        <rect
+
+                            x="35"
+                            y="15"
+
+                            width="91"
+                            height="114"
+
+                            rx="5"
+
+                            fill="url(#hwHeroPaper)"
+                        />
+
+                        <!-- PAGE MARGIN -->
+
+                        <path
+
+                            d="M50 16 V128"
+
+                            stroke="#d9979d"
+
+                            stroke-width="1"
+                        />
+
+                        <!-- NOTEBOOK RULED LINES -->
+
+                        <path
+
+                            d="M37 28 H124
+                               M37 42 H124
+                               M37 56 H124
+                               M37 70 H124
+                               M37 84 H124
+                               M37 98 H124
+                               M37 112 H124"
+
+                            stroke="#c7d4e6"
+
+                            stroke-width=".8"
+                        />
+
+                        <!-- METALLIC RINGS -->
+
+                        <?php for (
+                            $ring = 24;
+                            $ring <= 122;
+                            $ring += 14
+                        ) { ?>
+
+                            <path
+
+                                d="M35 <?= $ring ?>
+
+                                   C16 <?= $ring - 5 ?>
+
+                                   16 <?= $ring + 7 ?>
+
+                                   35 <?= $ring + 4 ?>"
+
+                                stroke="#738398"
+
+                                stroke-width="3.5"
+
+                                stroke-linecap="round"
+
+                                fill="none"
+                            />
+
+                            <path
+
+                                d="M33 <?= $ring - 1 ?>
+
+                                   C21 <?= $ring - 3 ?>
+
+                                   21 <?= $ring + 4 ?>
+
+                                   33 <?= $ring + 3 ?>"
+
+                                stroke="#e1e7ef"
+
+                                stroke-width="1"
+
+                                fill="none"
+                            />
+
+                        <?php } ?>
+
+                        <!-- PAGE BRANDING -->
+
+                        <text
+
+                            x="87"
+                            y="38"
+
+                            font-family="Georgia,serif"
+
+                            font-style="italic"
+
+                            font-weight="bold"
+
+                            font-size="12"
+
+                            text-anchor="middle"
+
+                            fill="#34445d"
+                        >
+
+                            Pawan Jha
+
+                        </text>
+
+                        <text
+
+                            x="87"
+                            y="48"
+
+                            font-size="5.5"
+
+                            font-weight="bold"
+
+                            letter-spacing="1"
+
+                            text-anchor="middle"
+
+                            fill="#917a4b"
+                        >
+
+                            MATHEMATICS
+
+                        </text>
+
+                        <text
+
+                            x="87"
+                            y="67"
+
+                            font-family="Georgia,serif"
+
+                            font-size="12"
+
+                            font-weight="bold"
+
+                            text-anchor="middle"
+
+                            fill="#3269d2"
+                        >
+
+                            Homework
+
+                        </text>
+
+                        <!-- HOMEWORK CHECKLIST ART -->
+
+                        <g
+
+                            stroke="#547cac"
+
+                            stroke-width="1.5"
+
+                            fill="none"
+
+                            stroke-linejoin="round"
+
+                            stroke-linecap="round"
+                        >
+
+                            <rect
+                                x="58"
+                                y="78"
+                                width="9"
+                                height="9"
+                                rx="2"
+                            />
+
+                            <path d="M59 82 L62 85 L67 77"/>
+
+                            <path d="M73 82 H113"/>
+
+                            <rect
+                                x="58"
+                                y="94"
+                                width="9"
+                                height="9"
+                                rx="2"
+                            />
+
+                            <path d="M59 98 L62 101 L67 93"/>
+
+                            <path d="M73 98 H109"/>
+
+                        </g>
+
+                        <text
+
+                            x="87"
+                            y="120"
+
+                            font-size="7"
+
+                            font-weight="bold"
+
+                            letter-spacing="2"
+
+                            text-anchor="middle"
+
+                            fill="#917a4b"
+                        >
+
+                            PJMC
+
+                        </text>
+
+                    </g>
+
+                </svg>
+
+            </div>
+
+        </section>
+
+        <!-- =========================================
+             RECENTLY OPENED
+        ========================================== -->
+
+        <section
+
+            class="hw-recent-section"
+
+            id="hwRecentSection"
+
+            hidden
+        >
+
+            <h2 class="hw-small-heading">
+
+                Recently Opened
+
+            </h2>
+
+            <a
+
+                href="#"
+
+                class="hw-recent-card"
+
+                id="hwRecentCard"
+            >
+
+                <div
+
+                    class="hw-recent-icon"
+
+                    id="hwRecentIcon"
+                >
+
+                    <i class="fa-solid fa-book"></i>
+
+                </div>
+
+                <div class="hw-recent-info">
+
+                    <div
+
+                        class="hw-recent-title"
+
+                        id="hwRecentTitle"
+                    ></div>
+
+                    <div
+
+                        class="hw-recent-count"
+
+                        id="hwRecentCount"
+                    ></div>
+
+                </div>
+
+                <div class="hw-recent-arrow">
+
+                    <i class="fa-solid fa-arrow-right"></i>
+
+                </div>
+
+            </a>
+
+        </section>
+
+        <!-- =========================================
+             SUBJECT SEARCH
+        ========================================== -->
+
+        <div
+
+            class="hw-search"
+
+            id="hwSearchBox"
+
+            hidden
+        >
+
+            <i class="fa-solid fa-magnifying-glass"></i>
+
+            <input
+
+                type="search"
+
+                id="subjectSearch"
+
+                placeholder="विषय खोजें"
+
+                aria-label="विषय खोजें"
+
+                autocomplete="off"
+
+                spellcheck="false"
+            >
+
+            <button
+
+                type="button"
+
+                class="hw-clear"
+
+                id="hwClearSearch"
+
+                aria-label="Clear search"
+
+                hidden
+            >
+
+                <i class="fa-solid fa-xmark"></i>
+
+            </button>
+
         </div>
+
+        <!-- =========================================
+             SUBJECT SECTION
+        ========================================== -->
+
+        <div class="hw-section-heading">
+
+            <h2 class="hw-section-title">
+
+                Subjects
+
+            </h2>
+
+            <span
+
+                class="hw-section-count"
+
+                id="hwSectionCount"
+
+                aria-live="polite"
+            >
+
+                <?= $totalSubjects ?> Subjects
+
+            </span>
+
+        </div>
+
+        <!-- =========================================
+             DIGITAL HOMEWORK NOTEBOOKS
+        ========================================== -->
+
+        <div class="hw-grid">
+
+            <?php foreach (
+                $subjects as $subject => $design
+            ) {
+
+                $total = $homeworkCounts[$subject] ?? 0;
+
+                $color = $design['color'];
+
+                $light = $design['light'];
+
+                $dark = $design['dark'];
+
+            ?>
+
+                <a
+
+                    href="subject.php?subject=<?= urlencode($subject) ?>"
+
+                    class="hw-subject <?= $total > 0
+                        ? 'has-homework'
+                        : '' ?>"
+
+                    data-subject="<?= pjmcHomeworkEscape($subject) ?>"
+
+                    data-search="<?= pjmcHomeworkEscape(
+                        $subject . ' ' . $design['search']
+                    ) ?>"
+
+                    data-count="<?= $total ?>"
+
+                    data-color="<?= $color ?>"
+
+                    data-light="<?= $light ?>"
+
+                    style="
+
+                        --book-color:<?= $color ?>;
+
+                        --book-light:<?= $light ?>;
+
+                        --book-dark:<?= $dark ?>;
+
+                        --book-glow:<?= $light ?>38;
+                    "
+
+                    aria-label="<?= pjmcHomeworkEscape(
+                        $subject . ', ' . $total . ' homework'
+                    ) ?>"
+                >
+
+                    <!-- =============================
+                         REALISTIC NOTEBOOK
+                    ============================== -->
+
+                    <div
+
+                        class="hw-notebook-scene"
+
+                        aria-hidden="true"
+
+                        translate="no"
+                    >
+
+                        <div class="hw-notebook">
+
+                            <!-- BACK COVER -->
+
+                            <div class="hw-notebook-back"></div>
+
+                            <!-- REAL PAPER EDGES -->
+
+                            <div class="hw-notebook-pages"></div>
+
+                            <!-- =====================
+                                 INSIDE NOTEBOOK PAGE
+                            ====================== -->
+
+                            <div class="hw-notebook-paper">
+
+                                <div class="hw-page-brand">
+
+                                    Pawan Jha
+
+                                </div>
+
+                                <div class="hw-page-brand-small">
+
+                                    MATHEMATICS
+
+                                </div>
+
+                                <div class="hw-page-divider"></div>
+
+                                <div class="hw-page-heading">
+
+                                    Homework Diary
+
+                                </div>
+
+                                <!-- STUDENT DETAILS -->
+
+                                <div class="hw-page-student">
+
+                                    <span class="hw-page-student-name">
+
+                                        <?= pjmcHomeworkEscape(
+                                            $studentName
+                                        ) ?>
+
+                                    </span>
+
+                                    Class <?= pjmcHomeworkEscape(
+                                        $class
+                                    ) ?>
+
+                                </div>
+
+                                <!-- SUBJECT FORMULA -->
+
+                                <div class="hw-page-formula">
+
+                                    <?= pjmcHomeworkEscape(
+                                        $design['formula']
+                                    ) ?>
+
+                                </div>
+
+                                <!-- SUBJECT MESSAGE -->
+
+                                <div class="hw-page-message">
+
+                                    <?= pjmcHomeworkEscape(
+                                        $design['message']
+                                    ) ?>
+
+                                </div>
+
+                                <div class="hw-page-footer">
+
+                                    PJMC
+
+                                </div>
+
+                            </div>
+
+                            <!-- =====================
+                                 OPENING COVER
+                            ====================== -->
+
+                            <div class="hw-notebook-cover">
+
+                                <!-- FRONT COVER -->
+
+                                <div class="hw-cover-front">
+
+                                    <div class="hw-cover-heading">
+
+                                        HOMEWORK
+
+                                    </div>
+
+                                    <div class="hw-cover-art">
+
+                                        <?= pjmcHomeworkArtwork(
+                                            $design['icon']
+                                        ) ?>
+
+                                    </div>
+
+                                    <div class="hw-cover-subject">
+
+                                        <?= pjmcHomeworkEscape(
+                                            $subject
+                                        ) ?>
+
+                                    </div>
+
+                                    <div class="hw-cover-brand">
+
+                                        PJMC
+
+                                    </div>
+
+                                </div>
+
+                                <!-- INSIDE COVER -->
+
+                                <div class="hw-cover-inside">
+
+                                    <div class="hw-inside-monogram">
+
+                                        π
+
+                                    </div>
+
+                                    <div class="hw-inside-brand">
+
+                                        PJMC
+
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                            <!-- METALLIC SPIRAL RINGS -->
+
+                            <div class="hw-spirals">
+
+                                <?php for (
+                                    $ring = 0;
+                                    $ring < 7;
+                                    $ring++
+                                ) { ?>
+
+                                    <span class="hw-ring"></span>
+
+                                <?php } ?>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <!-- =============================
+                         SUBJECT INFORMATION
+                    ============================== -->
+
+                    <div class="hw-subject-info">
+
+                        <h3 class="hw-subject-title">
+
+                            <?= pjmcHomeworkEscape(
+                                $subject
+                            ) ?>
+
+                        </h3>
+
+                        <div class="hw-subject-bottom">
+
+                            <div class="hw-subject-count">
+
+                                <span
+
+                                    class="hw-availability-dot"
+
+                                    aria-hidden="true"
+                                ></span>
+
+                                <span>
+
+                                    <?= $total ?>
+
+                                </span>
+
+                                <span>
+
+                                    Homework
+
+                                </span>
+
+                            </div>
+
+                            <div
+
+                                class="hw-open-arrow"
+
+                                aria-hidden="true"
+                            >
+
+                                <i class="fa-solid fa-arrow-right"></i>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                </a>
+
+            <?php } ?>
+
+            <!-- =====================================
+                 SEARCH EMPTY STATE
+            ====================================== -->
+
+            <div
+
+                class="hw-empty"
+
+                id="subjectFilterEmpty"
+
+                role="status"
+
+                hidden
+            >
+
+                <div class="hw-empty-icon">
+
+                    <i class="fa-solid fa-magnifying-glass"></i>
+
+                </div>
+
+                <h3>
+
+                    कोई विषय नहीं मिला।
+
+                </h3>
+
+            </div>
+
+        </div>
+
+        <!-- =========================================
+             STUDY MESSAGE
+        ========================================== -->
+
+        <section class="hw-message">
+
+            <div class="hw-message-quote">
+
+                आज का अभ्यास, कल की सफलता।
+
+            </div>
+
+            <div class="hw-message-line"></div>
+
+            <div
+
+                class="hw-message-brand"
+
+                translate="no"
+            >
+
+                Pawan Jha
+
+                <small>
+
+                    MATHEMATICS Classes
+
+                </small>
+
+            </div>
+
+        </section>
+
     </div>
-    <label class="subject-search" for="subjectSearch">
-        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-        <input type="search" id="subjectSearch" placeholder="विषय खोजें…" autocomplete="off" aria-label="विषय खोजें">
-    </label>
-</div>
 
-<!--=======================================================
-SUBJECTS
-========================================================-->
+</main>
 
-<div class="row">
-
-
-<?php
-
-
-for (
-    $i = 0;
-    $i < count($subjects);
-    $i++
-) {
-
-
-    /*
-    =====================================================
-    SUBJECT COUNT
-
-    Multiple class supported.
-    =====================================================
-    */
-
-    $countStmt = $conn->prepare("
-
-        SELECT COUNT(*)
-
-        FROM homework
-
-        WHERE FIND_IN_SET(
-
-            ?,
-
-            REPLACE(
-                TRIM(class),
-                ' ',
-                ''
-            )
-
-        ) > 0
-
-        AND subject = ?
-
-    ");
-
-
-    $countStmt->execute([
-
-        $class,
-
-        $subjects[$i]
-
-    ]);
-
-
-    $total =
-        (int)$countStmt->fetchColumn();
-
-?>
-
-<div
-    class="col-xl-3
-           col-lg-3
-           col-md-6
-           mb-4"
->
-
-<a
-    href="subject.php?subject=<?php
-
-        echo urlencode(
-            $subjects[$i]
-        );
-
-    ?>"
-    style="
-        text-decoration:none;
-    "
->
-
-
-<div class="card subject-card">
-
-<div class="card-body text-center">
-
-
-<!--===================================================
-BADGE
-====================================================-->
-
-<div class="mb-3">
-
-<?php
-
-if ($total > 0) {
-
-?>
-
-<span class="new-badge">
-
-<i class="fa-solid fa-bell"></i>
-
-NEW
-
-<span>
-
-<?php
-
-echo $total;
-
-?>
-
-</span>
-
-</span>
-
-<?php
-
-} else {
-
-?>
-
-<span
-    class="
-        badge
-        bg-secondary
-        zero-badge
-    "
->
-
-0 Homework
-
-</span>
-
-<?php
-
-}
-
-?>
-
-</div>
-
-
-<!--===================================================
-ICON
-====================================================-->
-
-<div class="mb-3">
-
-<i
-    class="
-        fa-solid
-        <?php
-        echo $icons[$i];
-        ?>
-        fa-4x
-        text-primary
-    "
-></i>
-
-</div>
-
-
-<!--===================================================
-SUBJECT
-====================================================-->
-
-<h4 class="fw-bold text-dark">
-
-<?php
-
-echo htmlspecialchars(
-    $subjects[$i]
-);
-
-?>
-
-</h4>
-
-
-<!--===================================================
-COUNT
-====================================================-->
-
-<p class="text-muted">
-
-<?php
-
-echo $total;
-
-?>
-
-Homework
-
-</p>
-
-
-<!--===================================================
-BUTTON
-====================================================-->
-
-<div class="btn btn-primary">
-
-<i class="fa-solid fa-arrow-right"></i>
-
-Open
-
-</div>
-
-
-</div>
-
-</div>
-
-</a>
-
-</div>
-
-
-<?php
-
-}
-
-?>
-
-</div>
-
-<div id="subjectFilterEmpty" class="filter-empty" role="status" aria-live="polite">
-    <i class="fa-solid fa-magnifying-glass mb-2" style="font-size:24px;color:#7b83ef"></i>
-    <div class="fw-bold">कोई विषय नहीं मिला</div>
-    <small>दूसरा विषय नाम लिखकर खोजें।</small>
-</div>
-
-<!--=======================================================
-INFORMATION
-========================================================-->
-
-<hr class="my-4">
-
-
-<div class="alert alert-info rounded-4">
-
-<i class="fa-solid fa-circle-info"></i>
-
-&nbsp;
-
-किसी विषय पर क्लिक करके अपना होमवर्क देखें।
-
-</div>
-
-
-<!--=======================================================
-STUDY MESSAGE
-========================================================-->
-
-<div class="text-center mt-5">
-
-<div
-    class="
-        card
-        border-0
-        shadow-sm
-        rounded-4
-    "
->
-
-<div class="card-body">
-
-<h5 class="text-primary">
-
-<i
-    class="
-        fa-solid
-        fa-book-open-reader
-    "
-></i>
-
-पढ़ाई में नियमित रहें
-
-</h5>
-
-
-<p class="text-muted mb-0">
-
-प्रतिदिन अपना होमवर्क पूरा करें
-और समय पर जमा करें।
-
-</p>
-
-</div>
-
-</div>
-
-</div>
-
-
-</div>
-
-
-<!--=======================================================
-BOOTSTRAP JS
-========================================================-->
+<!-- BOOTSTRAP -->
 
 <script
-src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js">
-</script>
+    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+></script>
 
+<!-- ==================================================
+     PJMC HOMEWORK DIARY ENGINE
+=================================================== -->
 
 <script>
 
-/*
-=========================================================
-NEW BADGE ANIMATION
-=========================================================
-*/
+(function () {
 
-setInterval(function(){
+    "use strict";
 
-    document
-    .querySelectorAll(
-        ".new-badge"
-    )
-    .forEach(function(badge){
+    const root =
+        document.getElementById(
+            "pjmcHomeworkDiary"
+        );
 
-        badge.style.transform =
-            "scale(1.08)";
+    if (!root) {
+        return;
+    }
 
-        setTimeout(function(){
+    /* ================================================
+       DOM ELEMENTS
+    ================================================ */
 
-            badge.style.transform =
-                "scale(1)";
+    const cards = Array.from(
 
-        },300);
+        root.querySelectorAll(".hw-subject")
+    );
 
+    const searchBox =
+        document.getElementById("hwSearchBox");
+
+    const search =
+        document.getElementById("subjectSearch");
+
+    const clear =
+        document.getElementById("hwClearSearch");
+
+    const empty =
+        document.getElementById("subjectFilterEmpty");
+
+    const sectionCount =
+        document.getElementById("hwSectionCount");
+
+    const recentSection =
+        document.getElementById("hwRecentSection");
+
+    const recentCard =
+        document.getElementById("hwRecentCard");
+
+    const recentIcon =
+        document.getElementById("hwRecentIcon");
+
+    const recentTitle =
+        document.getElementById("hwRecentTitle");
+
+    const recentCount =
+        document.getElementById("hwRecentCount");
+
+    /* ================================================
+       STUDENT-SPECIFIC LOCAL STORAGE
+    ================================================ */
+
+    const recentKey =
+        "pjmc.homework.<?= $studentId ?>.recent";
+
+    function readStorage(key) {
+
+        try {
+
+            return localStorage.getItem(key);
+
+        } catch (error) {
+
+            return null;
+        }
+    }
+
+    function writeStorage(key, value) {
+
+        try {
+
+            localStorage.setItem(key, value);
+
+        } catch (error) {
+
+            // Storage failure does not affect homework.
+        }
+    }
+
+    /* ================================================
+       REDUCED MOTION SUPPORT
+    ================================================ */
+
+    const reducedMotion = window.matchMedia(
+
+        "(prefers-reduced-motion: reduce)"
+    );
+
+    /* ================================================
+       SUBJECT SEARCH
+    ================================================ */
+
+    function normalize(value) {
+
+        return String(value || "")
+
+            .normalize("NFKC")
+
+            .toLocaleLowerCase()
+
+            .trim();
+    }
+
+    function filterSubjects() {
+
+        const words = normalize(search.value)
+
+            .split(/\s+/)
+
+            .filter(Boolean);
+
+        let visibleCount = 0;
+
+        cards.forEach(function (card) {
+
+            const text =
+                normalize(card.dataset.search);
+
+            const matches =
+                words.every(function (word) {
+
+                    return text.includes(word);
+                });
+
+            card.hidden = !matches;
+
+            if (matches) {
+
+                visibleCount++;
+            }
+        });
+
+        clear.hidden =
+            search.value.length === 0;
+
+        empty.hidden =
+            visibleCount !== 0;
+
+        sectionCount.textContent =
+
+            visibleCount +
+
+            (
+                visibleCount === 1
+                    ? " Subject"
+                    : " Subjects"
+            );
+    }
+
+    search.addEventListener(
+
+        "input",
+
+        filterSubjects
+    );
+
+    search.addEventListener(
+
+        "keydown",
+
+        function (event) {
+
+            if (event.key === "Escape") {
+
+                search.value = "";
+
+                filterSubjects();
+            }
+
+            if (event.key === "Enter") {
+
+                event.preventDefault();
+
+                search.blur();
+            }
+        }
+    );
+
+    clear.addEventListener(
+
+        "click",
+
+        function () {
+
+            search.value = "";
+
+            filterSubjects();
+
+            search.focus();
+        }
+    );
+
+    /* ================================================
+       RECENTLY OPENED SUBJECT
+    ================================================ */
+
+    function showRecentSubject() {
+
+        const subject =
+            readStorage(recentKey);
+
+        if (!subject) {
+
+            recentSection.hidden = true;
+
+            return;
+        }
+
+        const card = cards.find(
+
+            function (item) {
+
+                return item.dataset.subject === subject;
+            }
+        );
+
+        if (!card) {
+
+            recentSection.hidden = true;
+
+            return;
+        }
+
+        recentTitle.textContent =
+            card.dataset.subject;
+
+        recentCount.textContent =
+
+            (
+                Number(card.dataset.count) || 0
+            )
+
+            + " Homework";
+
+        recentCard.href = card.href;
+
+        recentIcon.style.background =
+
+            "linear-gradient(135deg," +
+
+            card.dataset.light +
+
+            "," +
+
+            card.dataset.color +
+
+            ")";
+
+        recentSection.hidden = false;
+    }
+
+    /* ================================================
+       NOTEBOOK OPENING ANIMATION
+    ================================================ */
+
+    const NOTEBOOK_OPEN_DURATION = 520;
+
+    let navigating = false;
+
+    let navigationTimer = null;
+
+    cards.forEach(function (card) {
+
+        card.addEventListener(
+
+            "click",
+
+            function (event) {
+
+                /*
+                   Preserve browser new-tab and
+                   modified-click behavior.
+                */
+
+                if (
+
+                    event.defaultPrevented ||
+
+                    event.ctrlKey ||
+
+                    event.metaKey ||
+
+                    event.shiftKey ||
+
+                    event.altKey ||
+
+                    (
+                        typeof event.button === "number" &&
+                        event.button !== 0
+                    )
+
+                ) {
+
+                    return;
+                }
+
+                /* Prevent duplicate navigation. */
+
+                if (navigating) {
+
+                    event.preventDefault();
+
+                    return;
+                }
+
+                /* Remember selected subject. */
+
+                writeStorage(
+
+                    recentKey,
+
+                    card.dataset.subject
+                );
+
+                /*
+                   Users who prefer reduced motion
+                   navigate immediately.
+                */
+
+                if (reducedMotion.matches) {
+
+                    return;
+                }
+
+                event.preventDefault();
+
+                navigating = true;
+
+                const destination =
+                    card.href;
+
+                card.classList.add(
+
+                    "is-opening"
+                );
+
+                navigationTimer = setTimeout(
+
+                    function () {
+
+                        navigationTimer = null;
+
+                        window.location.href =
+                            destination;
+                    },
+
+                    NOTEBOOK_OPEN_DURATION
+                );
+            }
+        );
     });
 
-},2000);
+    /* ================================================
+       PREVENT CONFLICTING RECENT NAVIGATION
+    ================================================ */
 
+    recentCard.addEventListener(
 
-/*
-=========================================================
-CARD HOVER
-=========================================================
-*/
+        "click",
 
-document
-.querySelectorAll(
-    ".subject-card"
-)
-.forEach(function(card){
+        function (event) {
 
-    card.addEventListener(
-        "mouseenter",
-        function(){
+            if (navigating) {
 
-            this.style.boxShadow =
-                "0 15px 35px rgba(13,110,253,.22)";
-
+                event.preventDefault();
+            }
         }
     );
 
+    /* ================================================
+       RESET NOTEBOOK AFTER BACK
+    ================================================ */
 
-    card.addEventListener(
-        "mouseleave",
-        function(){
+    function resetNavigation() {
 
-            this.style.boxShadow =
-                "0 5px 20px rgba(0,0,0,.08)";
+        if (navigationTimer !== null) {
 
+            clearTimeout(navigationTimer);
+
+            navigationTimer = null;
         }
-    );
 
-});
+        navigating = false;
 
-</script>
+        cards.forEach(function (card) {
 
-<script>
-/* Premium touch feedback and client-side subject search only. */
-(function () {
-    'use strict';
-    var search = document.getElementById('subjectSearch');
-    var emptyState = document.getElementById('subjectFilterEmpty');
-    var cards = Array.prototype.slice.call(document.querySelectorAll('.subject-card'));
+            card.classList.remove(
 
-    if (search) {
-        search.addEventListener('input', function () {
-            var query = (search.value || '').trim().toLocaleLowerCase();
-            var shown = 0;
-            cards.forEach(function (card) {
-                var wrapper = card.closest('.col-xl-3, .col-lg-3, .col-md-6') || card.parentElement.parentElement;
-                var match = card.textContent.toLocaleLowerCase().indexOf(query) !== -1;
-                wrapper.style.display = match ? '' : 'none';
-                if (match) shown++;
-            });
-            if (emptyState) emptyState.classList.toggle('show', shown === 0);
+                "is-opening"
+            );
         });
     }
 
-    function addRipple(event) {
-        var card = event.currentTarget;
-        var rect = card.getBoundingClientRect();
-        var x = event.clientX;
-        var y = event.clientY;
-        if (!Number.isFinite(x) || !Number.isFinite(y) || (x === 0 && y === 0)) {
-            x = rect.left + rect.width / 2;
-            y = rect.top + rect.height / 2;
-        }
-        var size = Math.max(rect.width, rect.height) * 1.15;
-        var ripple = document.createElement('span');
-        ripple.className = 'pjmc-ripple';
-        ripple.setAttribute('aria-hidden', 'true');
-        ripple.style.width = size + 'px';
-        ripple.style.height = size + 'px';
-        ripple.style.left = (x - rect.left - size / 2) + 'px';
-        ripple.style.top = (y - rect.top - size / 2) + 'px';
-        card.appendChild(ripple);
-        window.setTimeout(function () {
-            if (ripple.parentNode) ripple.parentNode.removeChild(ripple);
-        }, 650);
-    }
+    /* ================================================
+       INITIALIZE
+    ================================================ */
 
-    cards.forEach(function (card) {
-        card.style.position = 'relative';
-        card.style.overflow = 'hidden';
-        card.addEventListener('click', addRipple, { passive: true });
-    });
+    searchBox.hidden = false;
+
+    filterSubjects();
+
+    showRecentSubject();
+
+    /* ================================================
+       PAGE RESTORE
+    ================================================ */
+
+    window.addEventListener(
+
+        "pagehide",
+
+        resetNavigation
+    );
+
+    window.addEventListener(
+
+        "pageshow",
+
+        function () {
+
+            resetNavigation();
+
+            filterSubjects();
+
+            showRecentSubject();
+        }
+    );
+
 })();
+
 </script>
 
-
-<!--=======================================================
-BOTTOM NAV
-========================================================-->
+<!-- ==================================================
+     EXISTING COMMON BOTTOM NAVIGATION
+=================================================== -->
 
 <?php
 
 require_once __DIR__ . '/../bottom_nav.php';
 
 ?>
-
-
-<script id="pjmc-card-water-wave-script">
-(function(){
-    'use strict';
-    if (window.__PJMC_CARD_WAVE__) return;
-    window.__PJMC_CARD_WAVE__ = true;
-
-    var cards = Array.prototype.slice.call(document.querySelectorAll('.subject-card'));
-    var pressed = [];
-
-    function addLayer(card, cls){
-        var layer = document.createElement('span');
-        layer.className = 'pjmc-wave-layer ' + cls;
-        layer.setAttribute('aria-hidden', 'true');
-        card.insertBefore(layer, card.firstChild);
-    }
-
-    function press(card){
-        card.classList.add('pjmc-wave-active');
-        if (pressed.indexOf(card) === -1) pressed.push(card);
-    }
-    function release(card){
-        card.classList.remove('pjmc-wave-active');
-        var i = pressed.indexOf(card);
-        if (i !== -1) pressed.splice(i, 1);
-    }
-    function releaseAll(){
-        pressed.slice().forEach(release);
-    }
-
-    cards.forEach(function(card){
-        addLayer(card, 'pjmc-wave-back');
-        addLayer(card, 'pjmc-wave-front');
-
-        card.addEventListener('pointerdown', function(e){
-            if (e.isPrimary === false) return;
-            if (e.pointerType === 'mouse' && e.button !== 0) return;
-            press(card);
-        }, {passive:true});
-
-        card.addEventListener('pointerleave', function(e){
-            if (e.pointerType === 'mouse') release(card);
-        });
-    });
-
-    document.addEventListener('pointerup', releaseAll, true);
-    document.addEventListener('pointercancel', releaseAll, true);
-    window.addEventListener('blur', releaseAll);
-})();
-</script>
 
 </body>
 
