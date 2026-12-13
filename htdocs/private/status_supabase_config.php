@@ -18,9 +18,9 @@ return [
 
     'project_url' => 'https://mlglemuaujdudruhplmg.supabase.co',
 
-    'publishable_key' => 'sb_publishable_cYTWhv3yDDg9QTwbdnYOuQ_9Rlo-36K',
+    'publishable_key' => 'sQ_9Rlo-36K',
 
-    'secret_key' => 'sb_secret_5FhVf6Bm5Zrbu0jJLuHmwg_WOYxN92o',
+    'secret_key' => 'sb__WOYxN92o',
 
     'bucket' => 'pjmc-status-media'
 
