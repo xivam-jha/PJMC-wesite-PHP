@@ -369,6 +369,21 @@ button,.toggle,.status-item{touch-action:manipulation}
 .pj-report-dialog .report-primary{color:#fff;background:#365d97}.report-buttons{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.pj-report-dialog output{display:block;color:#495d74;font-size:13px;margin:7px 0}.pj-report-dialog [hidden]{display:none!important}
 #actionReport[hidden]{display:none!important}.report-entry{margin:4px 10px;text-align:left;font-size:13px;font-weight:650}.report-card{padding:12px 0;border-bottom:1px solid #ccd9e7}.report-card h3,.report-card p{margin:4px 0}.report-card h3{font-size:16px}.report-card p,.report-card a{overflow-wrap:anywhere}.report-card small{display:block;color:#53667c}.report-card a{color:#225e96}
 
+
+/* Local dashboard contact visibility; independent of chat authorization. */
+/* Hold a student row to manage visibility without a visible action button. */
+.app .row.dashboard-contact-hold{touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.app .row.dashboard-contact-hold .contact-photo,.app .row.dashboard-contact-hold img{touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-drag:none}
+.app .row.dashboard-contact-hold:focus-visible{outline:2px solid #527bc0;outline-offset:-2px}
+#dashboardContactDialog[hidden]{display:none!important}
+#dashboardContactDialog{position:fixed;inset:0;z-index:100040;display:grid;place-items:center;padding:20px;background:#34465a55;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+.dashboard-contact-card{width:min(100%,360px);max-height:90dvh;overflow:auto;box-sizing:border-box;background:linear-gradient(145deg,#f9fbff,#e5edf7);border:1px solid #fff;border-radius:27px;padding:23px;color:#263c58;box-shadow:0 20px 58px #24395538,inset 2px 2px 4px #fff;text-align:center;animation:dashboardContactIn .18s ease-out}
+@keyframes dashboardContactIn{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+#dashboardContactPhoto{width:68px;height:68px;border-radius:50%;object-fit:cover;border:3px solid white;box-shadow:0 5px 15px #2b4c7529}
+.dashboard-contact-card h3{font-size:19px;margin:14px 0 8px}.dashboard-contact-card p{font-size:14px;line-height:1.55;color:#53657e;margin:0 0 12px;overflow-wrap:anywhere}.dashboard-contact-card strong{display:block;font-size:15px;margin:7px 0 12px;overflow-wrap:anywhere}
+.dashboard-contact-actions{display:flex;gap:10px;margin-top:18px}.dashboard-contact-actions button{flex:1;min-width:0;min-height:45px;border-radius:14px;padding:10px 8px;font-weight:700;cursor:pointer;color:#405777;background:#edf2f9;box-shadow:3px 3px 8px #a5b5cc55,-3px -3px 8px #fff}.dashboard-contact-actions #dashboardContactConfirm{background:linear-gradient(145deg,#527bc0,#355d9d);color:#fff;box-shadow:0 4px 10px #355d9d35}.dashboard-contact-card button:focus-visible{outline:2px solid #527bc0;outline-offset:3px}
+#dashboardContactError{color:#9b3341;font-size:12px;margin-top:9px}
+@media(prefers-color-scheme:dark){.dashboard-contact-card{background:linear-gradient(145deg,#303e53,#202c3d);border-color:#44546b;color:#edf3ff;box-shadow:0 20px 58px #0e162855}.dashboard-contact-card p{color:#c0cee0}.dashboard-contact-actions button{background:#35445a;color:#e8effc;box-shadow:none}#dashboardContactError{color:#ffb0b5}}
 </style>
 </head>
 <body>
@@ -763,6 +778,8 @@ let notificationsEnabled=localStorage.getItem('pjmc_notifications')==='1';
 let initialActivityLoaded=false;
 const activitySeenSignatures=new Map();
 const activityUnsubs=[];
+const peerActivityListeners=new Map();
+let activityGeneration=0,activityStartupTimer=null;
 let newMessageCount=0;
 let mediaRecorder=null,recordingStream=null,recordingChunks=[],recordingTimer=null,recordingStartedAt=0;
 let pushForegroundReady=false,announcementData=new Map(),announcementRead=new Set();
@@ -1627,7 +1644,123 @@ function isClass10Student(s){
 }
 
 function typingPreviewText(key,fallback=''){const t=typingPreviews.get(key);if(t&&t.isTyping&&Date.now()-Number(t.updatedMs||0)<TYPING_REMOTE_STALE_MS)return '✍️ '+(t.name||'Student')+' typing…';return String(fallback||'');}
+// Dashboard visibility is device-local and scoped to the signed-in student.
+const dashboardVisibilityKey='pjmc_dashboard_contacts_v1_'+PJMC.myUid;
+function loadDashboardVisibility(){
+ try{
+  const data=JSON.parse(localStorage.getItem(dashboardVisibilityKey)||'{}');
+  return {hidden:new Set(Array.isArray(data?.hidden)?data.hidden.map(String):[]),restored:new Set(Array.isArray(data?.restored)?data.restored.map(String):[])};
+ }catch(_){return {hidden:new Set(),restored:new Set()};}
+}
+let dashboardVisibility=loadDashboardVisibility();
+const dashboardContactDialog=$('dashboardContactDialog');
+let dashboardContactTarget=null,dashboardContactOpener=null,dashboardContactHistory=false,dashboardContactPopPending=false;
+function openDashboardContactDialog(student,opener){
+ if(!dashboardContactDialog.hidden||dashboardContactPopPending||String(student.id)===String(PJMC.myStudentId))return;
+ const id=String(student.id),restore=dashboardVisibility.hidden.has(id);
+ dashboardContactTarget={id,restore};dashboardContactOpener=opener;
+ $('dashboardContactTitle').textContent=restore?'Dashboard में जोड़ें?':'Dashboard से हटाएँ?';
+ $('dashboardContactName').textContent=student.student_name||'Student';
+ paintAvatar($('dashboardContactPhoto'),student);
+ $('dashboardContactText').textContent=restore?'यह Student फिर से आपकी Chat सूची में दिखाई देगा।':'यह Student Chat सूची से हट जाएगा। आप Search से उसे ढूँढ सकते हैं। आपकी Chat और Approval सुरक्षित रहेंगे।';
+ $('dashboardContactConfirm').textContent=restore?'वापस जोड़ें':'हटाएँ';
+ $('dashboardContactError').hidden=true;dashboardContactDialog.hidden=false;
+ try{history.pushState({pjmcDashboardContact:true},'',location.href);dashboardContactHistory=true;}catch(_){dashboardContactHistory=false;}
+ $('dashboardContactCancel').focus();
+}
+function closeDashboardContactDialog(fromPop=false){
+ if(dashboardContactDialog.hidden)return;
+ dashboardContactDialog.hidden=true;dashboardContactTarget=null;
+ if(dashboardContactOpener?.isConnected)dashboardContactOpener.focus();else search.focus({preventScroll:true});
+ dashboardContactOpener=null;
+ if(dashboardContactHistory&&!fromPop){dashboardContactPopPending=true;try{history.back();}catch(_){dashboardContactPopPending=false;}}
+ dashboardContactHistory=false;
+}
+$('dashboardContactCancel').onclick=()=>closeDashboardContactDialog();
+dashboardContactDialog.onclick=e=>{if(e.target===dashboardContactDialog)closeDashboardContactDialog();};
+$('dashboardContactConfirm').onclick=()=>{
+ if(!dashboardContactTarget)return;
+ const {id,restore}=dashboardContactTarget;
+ const next={hidden:new Set(dashboardVisibility.hidden),restored:new Set(dashboardVisibility.restored)};
+ if(restore){next.hidden.delete(id);next.restored.add(id);}else{next.hidden.add(id);next.restored.delete(id);}
+ try{localStorage.setItem(dashboardVisibilityKey,JSON.stringify({hidden:[...next.hidden],restored:[...next.restored]}));}
+ catch(_){const error=$('dashboardContactError');error.textContent='इस डिवाइस पर बदलाव सेव नहीं हो पाया।';error.hidden=false;return;}
+ dashboardVisibility=next;closeDashboardContactDialog();renderList();
+};
+window.addEventListener('popstate',e=>{
+ if(dashboardContactPopPending){dashboardContactPopPending=false;e.stopImmediatePropagation();return;}
+ if(!dashboardContactDialog.hidden){closeDashboardContactDialog(true);e.stopImmediatePropagation();}
+},true);
+window.addEventListener('keydown',e=>{
+ if(dashboardContactDialog.hidden)return;
+ if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeDashboardContactDialog();}
+ if(e.key==='Tab'){e.preventDefault();const cancel=$('dashboardContactCancel'),confirm=$('dashboardContactConfirm');(document.activeElement===cancel?confirm:cancel).focus();}
+},true);
+window.addEventListener('storage',e=>{if(e.key===dashboardVisibilityKey||e.key===null){dashboardVisibility=loadDashboardVisibility();if(!dashboardContactDialog.hidden)closeDashboardContactDialog();renderList();}});
+// Direct long-press confirmation; ordinary taps and vertical scrolling stay intact.
+const DASHBOARD_HOLD_MS=550,DASHBOARD_HOLD_SLOP=10;
+let dashboardHold=null,dashboardHoldClick=null;
+function cancelDashboardHold(){
+ if(!dashboardHold)return;
+ clearTimeout(dashboardHold.timer);dashboardHold=null;
+}
+function suppressDashboardHoldClick(e){
+ const held=dashboardHoldClick;
+ if(!held||Date.now()>held.until){dashboardHoldClick=null;return;}
+ if(e.detail===0)return; // Keep keyboard activation available.
+ dashboardHoldClick=null;e.preventDefault();e.stopImmediatePropagation();
+}
+window.addEventListener('click',suppressDashboardHoldClick,true);
+window.addEventListener('pointerdown',e=>{
+ // A new deliberate press (including a popup button) is not the held gesture.
+ if(dashboardHold&&e.pointerId!==dashboardHold.pointerId)cancelDashboardHold();
+ dashboardHoldClick=null;
+},true);
+window.addEventListener('pointermove',e=>{
+ const h=dashboardHold;if(!h||e.pointerId!==h.pointerId)return;
+ if(Math.hypot(e.clientX-h.x,e.clientY-h.y)>DASHBOARD_HOLD_SLOP)cancelDashboardHold();
+},true);
+function finishDashboardHold(e){
+ if(dashboardHold?.pointerId===e.pointerId)cancelDashboardHold();
+ if(dashboardHoldClick?.pointerId===e.pointerId)dashboardHoldClick.until=Date.now()+900;
+}
+window.addEventListener('pointerup',finishDashboardHold,true);
+window.addEventListener('pointercancel',finishDashboardHold,true);
+window.addEventListener('blur',cancelDashboardHold);
+list.addEventListener('scroll',cancelDashboardHold,{passive:true});
+function bindDashboardContactHold(row,student){
+ row.classList.add('dashboard-contact-hold');row.tabIndex=0;
+ row.setAttribute('aria-description','लंबा दबाकर Dashboard की सूची बदलें।');
+ row.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary||e.button!==0||!dashboardContactDialog.hidden)return;
+  cancelDashboardHold();
+  const h={pointerId:e.pointerId,x:e.clientX,y:e.clientY,timer:null};dashboardHold=h;
+  h.timer=setTimeout(()=>{
+   if(dashboardHold!==h||!row.isConnected)return;
+   dashboardHold=null;
+   dashboardHoldClick={pointerId:h.pointerId,until:Infinity};
+   openDashboardContactDialog(student,row);
+  },DASHBOARD_HOLD_MS);
+ });
+ row.addEventListener('pointerleave',e=>{
+  if(dashboardHold?.pointerId===e.pointerId&&e.pointerType==='mouse')cancelDashboardHold();
+ });
+ row.addEventListener('contextmenu',e=>{
+  e.preventDefault();e.stopPropagation();
+  // Desktop right-click opens the same dialog, never a context menu.
+  if(e.button===2&&e.pointerType!=='touch'&&e.pointerType!=='pen'&&!dashboardHold&&!dashboardHoldClick&&dashboardContactDialog.hidden)openDashboardContactDialog(student,row);
+ });
+ row.addEventListener('dragstart',e=>e.preventDefault());
+ row.addEventListener('keydown',e=>{
+  if(e.target!==row)return;
+  if((e.shiftKey&&e.key==='F10')||e.key==='ContextMenu'){
+   e.preventDefault();openDashboardContactDialog(student,row);
+  }else if(e.key==='Enter'||e.key===' '){e.preventDefault();row.click();}
+ });
+}
+
 function renderList(){
+ cancelDashboardHold();
  const term=search.value.trim().toLowerCase();
  const hasSearch=term!=='';
  const arr=PJMC.students.filter(s=>{
@@ -1635,6 +1768,8 @@ function renderList(){
 
   const matchesSearch=[s.student_name,s.admission_no].join(" ").toLowerCase().includes(term);
   if(hasSearch)return matchesSearch;
+  if(dashboardVisibility.hidden.has(String(s.id)))return false;
+  if(dashboardVisibility.restored.has(String(s.id)))return true;
 
   /* Default list: Class 10 + students जिनसे पहले actual message/chat हुआ है. */
   const a=activity.get(uidFor(s.id));
@@ -1653,7 +1788,7 @@ function renderList(){
  for(const s of arr){
   const a=activity.get(uidFor(s.id)),row=document.createElement("div");row.className="row";
   row.innerHTML=`<button type="button" class="contact-photo" aria-label="${esc(s.student_name)} की प्रोफ़ाइल"><img class="avatar" src="${esc(contactAvatarUrl(s))}" alt="${esc(s.student_name)}"></button><div class="info"><div class="top"><div class="name">${esc(s.student_name||"Student")}</div><div class="time">${time(a?.updatedAt)}</div></div><div class="preview">${typingPreviewText(uidFor(s.id),a?.lastMessage||('Admission: '+(s.admission_no||'-')))}</div></div>${a?.unread?`<div class="badge">${a.unread>99?'99+':a.unread}</div>`:""}`;
-  row.onclick=()=>{if(me)openStudent(s);else showToast("चैट कनेक्ट हो रही है।");};row.dataset.cid=pairId(PJMC.myUid,uidFor(s.id));row.classList.toggle('is-current',row.dataset.cid===activeConversationId);row.querySelector('.contact-photo').onclick=e=>{e.stopPropagation();showContactProfile(s,e.currentTarget);};list.appendChild(row);
+  row.onclick=()=>{if(me)openStudent(s);else showToast("चैट कनेक्ट हो रही है।");};row.dataset.cid=pairId(PJMC.myUid,uidFor(s.id));row.classList.toggle('is-current',row.dataset.cid===activeConversationId);row.querySelector('.contact-photo').onclick=e=>{e.stopPropagation();showContactProfile(s,e.currentTarget);};bindDashboardContactHold(row,s);list.appendChild(row);
  }
  if(!arr.length)list.insertAdjacentHTML('beforeend','<div class="empty">कोई student नहीं मिला।</div>');
 }
@@ -1667,45 +1802,104 @@ function startAnnouncementListener(){
  },e=>console.warn('Announcement listener',e));
 }
 
-function startActivityListeners(){
+// Dashboard listeners are authorized by the existing approval documents.
+function isApprovedStudentPair(entry,cid,selfUid,peerUid){
+ return !!entry && entry.status==='approved' &&
+  ((entry.studentA===selfUid && entry.studentB===peerUid) ||
+   (entry.studentB===selfUid && entry.studentA===peerUid)) &&
+  pairId(selfUid,peerUid)===cid &&
+  (!entry.conversationId || entry.conversationId===cid);
+}
+
+function stopActivityListeners(){
+ ++activityGeneration;
+ if(activityStartupTimer!==null){clearTimeout(activityStartupTimer);activityStartupTimer=null;}
  activityUnsubs.splice(0).forEach(stop=>{try{stop();}catch(_){}});
- activitySeenSignatures.clear();initialActivityLoaded=false;
+ for(const entry of peerActivityListeners.values()){
+  for(const stop of [entry.approvalStop,...entry.chatStops]){
+   if(stop){try{stop();}catch(_){}}
+  }
+ }
+ peerActivityListeners.clear();
+ activitySeenSignatures.clear();
+ activity.clear();typingPreviews.clear();initialActivityLoaded=false;
+}
+
+function startActivityListeners(){
+ stopActivityListeners();
+ if(!me || me.uid!==PJMC.myUid)return;
+ const generation=activityGeneration,selfUid=me.uid;
+ const isCurrent=()=>generation===activityGeneration && me?.uid===selfUid && auth.currentUser?.uid===selfUid;
+ const clearPeerActivity=(key,cid)=>{
+  const changed=activity.delete(key);
+  const typingChanged=typingPreviews.delete(key);
+  activitySeenSignatures.delete(cid);
+  if(changed || typingChanged)renderList();
+ };
+ const listenConversation=(key,cid,valid,onError)=>onSnapshot(doc(db,'conversations',cid),snap=>{
+  if(!valid())return;
+  if(!snap.exists()){
+   activity.delete(key);renderList();return;
+  }
+  const d=snap.data()||{};
+  d.unread=activityUnread(cid,d)?1:0;
+  activity.set(key,d);handleActivityUpdate(cid,d);renderList();
+ },onError);
+ const listenTyping=(key,cid,valid,onError)=>onSnapshot(doc(db,'typing',cid),snap=>{
+  if(!valid())return;
+  const d=snap.exists()?snap.data():null;
+  if(d&&d.uid!==selfUid&&d.isTyping===true&&Date.now()-Number(d.updatedMs||0)<TYPING_REMOTE_STALE_MS)typingPreviews.set(key,d);
+  else typingPreviews.delete(key);
+  renderList();
+ },onError);
  const adminCid=adminConversationId();
- const listenConversation=(key,cid)=>{
-  const stop=onSnapshot(doc(db,'conversations',cid),snap=>{
-   if(!snap.exists()){
-    activity.delete(key);renderList();return;
-   }
-   const d=snap.data()||{};
-   d.unread=activityUnread(cid,d)?1:0;
-   activity.set(key,d);handleActivityUpdate(cid,d);renderList();
-  },err=>{
-   console.error('Dashboard conversation listener failed',cid,err);
-   showToast('Chat list sync नहीं हुआ: '+(err?.code||err?.message||'Firebase error'));
-  });
-  activityUnsubs.push(stop);
- };
- const listenTyping=(key,cid)=>{
-  const stop=onSnapshot(doc(db,'typing',cid),snap=>{
-   const d=snap.exists()?snap.data():null;
-   if(d&&d.uid!==PJMC.myUid&&d.isTyping===true&&Date.now()-Number(d.updatedMs||0)<TYPING_REMOTE_STALE_MS)typingPreviews.set(key,d);
-   else typingPreviews.delete(key);
-   renderList();
-  },err=>{
-   console.warn('Dashboard typing listener failed',cid,err);
-  });
-  activityUnsubs.push(stop);
- };
- listenConversation('__admin__',adminCid);
- listenTyping('__admin__',adminCid);
+ activityUnsubs.push(listenConversation('__admin__',adminCid,isCurrent,err=>{
+  if(!isCurrent())return;
+  console.error('Dashboard admin conversation listener failed',adminCid,err);
+  showToast('Chat list sync नहीं हुआ: '+(err?.code||err?.message||'Firebase error'));
+ }));
+ activityUnsubs.push(listenTyping('__admin__',adminCid,isCurrent,err=>{
+  if(isCurrent())console.warn('Dashboard admin typing listener failed',adminCid,err);
+ }));
  for(const student of PJMC.students){
   const uid=uidFor(student.id);
-  if(String(student.id)===String(PJMC.myStudentId))continue;
-  const cid=pairId(PJMC.myUid,uid);
-  listenConversation(uid,cid);
-  listenTyping(uid,cid);
+  if(uid===selfUid || peerActivityListeners.has(uid))continue;
+  const cid=pairId(selfUid,uid);
+  const entry={approvalStop:null,chatStops:[],revision:0,authorized:false};
+  peerActivityListeners.set(uid,entry);
+  const current=()=>isCurrent() && peerActivityListeners.get(uid)===entry;
+  const detachChat=()=>{
+   ++entry.revision;entry.authorized=false;
+   entry.chatStops.splice(0).forEach(stop=>{try{stop();}catch(_){}});
+   clearPeerActivity(uid,cid);
+  };
+  const revoke=()=>{
+   detachChat();
+   if(activeConversationId===cid){closeChat(false,true);}
+  };
+  // Students may get a specific approval document, but may not list the collection.
+  entry.approvalStop=onSnapshot(doc(db,'approvals',cid),{includeMetadataChanges:true},snap=>{
+   if(!current() || snap.metadata.fromCache || snap.metadata.hasPendingWrites)return;
+   if(!isApprovedStudentPair(snap.data(),cid,selfUid,uid)){revoke();return;}
+   if(entry.authorized)return;
+   entry.authorized=true;
+   const revision=++entry.revision;
+   const valid=()=>current() && entry.authorized && entry.revision===revision;
+   const failed=err=>{
+    if(!valid())return;
+    if(err?.code==='permission-denied')revoke();else detachChat();
+    console.warn('Approved dashboard listener stopped',cid,err?.code||err?.message||err);
+   };
+   entry.chatStops.push(listenConversation(uid,cid,valid,failed));
+   entry.chatStops.push(listenTyping(uid,cid,valid,failed));
+  },err=>{
+   if(!current())return;
+   revoke();
+   console.warn('Dashboard approval listener stopped',cid,err?.code||err?.message||err);
+  });
  }
- setTimeout(()=>{initialActivityLoaded=true;},1200);
+ activityStartupTimer=setTimeout(()=>{if(isCurrent())initialActivityLoaded=true;activityStartupTimer=null;},1200);
+ renderList();
 }
 
 let typingHideTimer=null;
@@ -2107,8 +2301,8 @@ function openAdmin(){
 async function openStudent(s){
  const cid=pairId(me.uid,uidFor(s.id));
  try{
-  const a=await getDoc(doc(db,"approvals",cid));
-  if(a.exists()&&a.data().status==="approved"){
+  const a=await getDocFromServer(doc(db,"approvals",cid));
+  if(a.exists()&&isApprovedStudentPair(a.data(),cid,me.uid,uidFor(s.id))){
    showConversation(s,cid,"Approved • Realtime");return;
   }
   modalText.textContent=a.exists()&&a.data().status==="pending"
@@ -2138,11 +2332,11 @@ request.onclick=async()=>{
  finally{request.disabled=false;request.textContent="Request Friend Approval"}
 };
 
-function closeChat(fromPopState=false){
+function closeChat(fromPopState=false,permissionRevoked=false){
  closeFind();
  const closingConversationId=activeConversationId;
  list.querySelector('.is-current')?.classList.remove('is-current');
- clearOwnTyping(closingConversationId);
+ clearOwnTyping(permissionRevoked?null:closingConversationId);
 
  clearChat();
  activeStudent=null;
@@ -2200,7 +2394,7 @@ function paintAvatar(img, contact){
 }
 document.addEventListener('error', e=>{
  const img=e.target;
- if(img instanceof HTMLImageElement && img.matches('#havatar,.contact-photo img,#profileFullImage') && !img.src.startsWith('data:')){
+ if(img instanceof HTMLImageElement && img.matches('#havatar,.contact-photo img,#profileFullImage,#dashboardContactPhoto') && !img.src.startsWith('data:')){
    img.src=avatarPlaceholder(img.alt);
  }
 },true);
@@ -3010,7 +3204,8 @@ input.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMess
   try{const toolsContext={db,me,role:"student",students:window.PJMC.students,sendPush};window.__PJMC_TOOLS_CONTEXT=toolsContext;if(typeof window.__PJMC_TOOLS_INIT==="function")window.__PJMC_TOOLS_INIT(toolsContext);else window.dispatchEvent(new CustomEvent("pjmc-tools-context",{detail:toolsContext}));}catch(e){console.warn("PJMC Chat module disabled; core chat remains available:",e);}
   bindTypingLifecycle();
   startActivityListeners();
-  window.addEventListener("pagehide",()=>activityUnsubs.splice(0).forEach(stop=>{try{stop();}catch(_){}}),{once:true});
+  window.addEventListener("pagehide",stopActivityListeners);
+  window.addEventListener("pageshow",event=>{if(event.persisted && me?.uid===PJMC.myUid)startActivityListeners();});
   loadSeenStatusIds();
   await loadOwnPresence();
   startOwnPresence();
@@ -3273,5 +3468,13 @@ window.addEventListener('pjmc-tools-context', (event) => __pjmcStartTools(event.
 if (window.__PJMC_TOOLS_CONTEXT) __pjmcStartTools(window.__PJMC_TOOLS_CONTEXT);
 
 </script>
+<div id="dashboardContactDialog" hidden role="dialog" aria-modal="true" aria-labelledby="dashboardContactTitle" aria-describedby="dashboardContactText">
+ <div class="dashboard-contact-card">
+  <img id="dashboardContactPhoto" alt="">
+  <h3 id="dashboardContactTitle"></h3><strong id="dashboardContactName"></strong>
+  <p id="dashboardContactText"></p><div id="dashboardContactError" role="alert" hidden></div>
+  <div class="dashboard-contact-actions"><button type="button" id="dashboardContactCancel">रद्द करें</button><button type="button" id="dashboardContactConfirm"></button></div>
+ </div>
+</div>
 </body>
 </html>
